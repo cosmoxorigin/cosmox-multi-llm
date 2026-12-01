@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cosmox Multi-LLM: Free LLM API Gateway - 15 Providers, 103 Models</title>
+<meta name="description" content="Free, self-hosted, OpenAI-compatible LLM API gateway across 15 free providers and 103 models. One key, automatic fallback, ~1B free tokens a month. No credit card." />
+<meta name="theme-color" content="#f4efe4" />
+<link rel="canonical" href="https://cosmoxorigin.github.io/cosmox-multi-llm/" />
+
+<!-- Open Graph -->
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Cosmox Multi-LLM" />
+<meta property="og:title" content="Cosmox Multi-LLM, Free LLM API Gateway: 15 Providers, 103 Models" />
+<meta property="og:description" content="One self-hosted, OpenAI-compatible proxy across 15 free-tier LLM providers. 103 models. ~1B free tokens per month." />
+<meta property="og:url" content="https://cosmoxorigin.github.io/cosmox-multi-llm/" />
+<meta property="og:image" content="https://cosmoxorigin.github.io/cosmox-multi-llm/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Cosmox Multi-LLM - 1B free tokens / month, across 15 providers and 103 models." />
+
+<!-- Twitter -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Cosmox Multi-LLM, Free LLM API Gateway: 15 Providers, 103 Models" />
+<meta name="twitter:description" content="One self-hosted, OpenAI-compatible proxy across 15 free-tier LLM providers. 103 models. ~1B free tokens per month." />
+<meta name="twitter:image" content="https://cosmoxorigin.github.io/cosmox-multi-llm/og.png" />
+<link rel="icon" href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ffa040'/%3E%3Cstop offset='100%25' stop-color='%23ff6a00'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='%231a1a1a'/%3E%3Ccircle cx='16' cy='16' r='9' fill='url(%23g)'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%231a1a1a'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #f4efe4;
+    --fg: #111111;
+    --muted: #5c5648;
+    --border: #e0d9c6;
+    --card: #ffffff;
+    --card-dark: #1a1a1a;
+    --accent: #ff6a00;
+    --accent-soft: #fff0e4;
+    --shadow: 0 2px 10px rgba(17, 17, 17, 0.06);
+    --shadow-lg: 0 12px 32px rgba(17, 17, 17, 0.12);
+    --radius-sm: 10px;
+    --radius: 18px;
+    --radius-lg: 26px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      linear-gradient(rgba(17, 17, 17, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(17, 17, 17, 0.025) 1px, transparent 1px);
+    background-size: 48px 48px;
+    color: var(--fg);
+    font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Monaco, monospace; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  /* Navbar */
+  nav {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+    padding: 20px 0;
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 12px;
+    font-weight: 900; font-size: 18px; color: var(--fg); text-decoration: none;
+    letter-spacing: -0.02em; min-height: 44px;
+  }
+  .brand-mark {
+    width: 36px; height: 36px; border-radius: 10px; flex: none;
+    background: linear-gradient(135deg, #ffa040 0%, #ff6a00 100%);
+    display: grid; place-items: center;
+  }
+  .brand-mark svg { width: 20px; height: 20px; display: block; }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 4px; }
+  .nav-links a {
+    color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500;
+    padding: 10px 14px; border-radius: 999px; min-height: 44px;
+    display: inline-flex; align-items: center; transition: all 0.2s;
+  }
+  .nav-links a:hover { background: #ffffff; color: var(--fg); }
+
+  /* Hero */
+  .hero { padding: 72px 0 40px; text-align: center; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 16px; border-radius: 999px; min-height: 36px;
+    background: #ffffff; color: var(--fg);
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    font-size: 12px; font-weight: 500; letter-spacing: 0.05em;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .badge-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { transform: scale(1.3); } }
+  h1 {
+    font-size: clamp(32px, 7vw, 64px);
+    line-height: 1.08; letter-spacing: -0.03em;
+    margin: 26px 0 20px; font-weight: 900;
+  }
+  h1 .accent { color: var(--accent); }
+  .subtitle {
+    font-size: clamp(16px, 2vw, 19px); color: var(--muted);
+    max-width: 660px; margin: 0 auto 40px; font-weight: 400;
+  }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 14px 28px; border-radius: 999px; min-height: 48px;
+    font-size: 15px; font-weight: 700; text-decoration: none;
+    transition: all 0.25s ease; border: 1px solid transparent;
+  }
+  .btn-primary { background: var(--accent); color: #ffffff; box-shadow: 0 4px 16px rgba(255, 106, 0, 0.35); }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(255, 106, 0, 0.45); }
+  .btn-secondary { background: #ffffff; color: var(--fg); border-color: var(--border); box-shadow: var(--shadow); }
+  .btn-secondary:hover { border-color: var(--accent); }
+
+  /* Centerpiece Tokens Stat (dark card on cream) */
+  .tokens-stat {
+    margin: 56px auto; max-width: 780px;
+    background: var(--card-dark); color: #f4efe4;
+    border-radius: var(--radius-lg);
+    padding: 56px 32px; text-align: center;
+    box-shadow: var(--shadow-lg);
+    position: relative; overflow: hidden;
+  }
+  .tokens-stat::before {
+    content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+    background: radial-gradient(circle at 50% 0%, rgba(255, 106, 0, 0.18), transparent 60%);
+    pointer-events: none;
+  }
+  .tokens-label {
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    font-size: 13px; text-transform: uppercase; letter-spacing: 0.28em; color: #ffa040; font-weight: 700;
+  }
+  .tokens-number {
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    font-size: clamp(64px, 14vw, 150px); font-weight: 800;
+    line-height: 1; margin: 20px 0 12px; letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums; color: #ffffff;
+    display: block;
+  }
+  .tokens-unit {
+    display: block;
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    font-size: clamp(13px, 1.4vw, 15px); font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.4em; color: rgba(244, 239, 228, 0.6);
+    margin-top: 6px;
+  }
+  .tokens-sub {
+    margin-top: 26px; color: rgba(244, 239, 228, 0.75); font-size: 14.5px;
+    max-width: 540px; margin-left: auto; margin-right: auto;
+  }
+
+  /* Sections */
+  section { padding: 56px 0; }
+  .section-header { text-align: center; margin-bottom: 40px; }
+  .section-eyebrow {
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    color: var(--accent); font-size: 12px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.28em;
+  }
+  h2 {
+    font-size: clamp(28px, 4.2vw, 42px); margin: 10px 0 14px;
+    font-weight: 900; letter-spacing: -0.03em;
+  }
+  .section-sub { color: var(--muted); max-width: 620px; margin: 0 auto; font-size: 15px; }
+  .grid-note {
+    text-align: center; color: var(--muted); font-size: 13.5px;
+    margin: 28px auto 0; max-width: 640px;
+  }
+
+  /* Provider Grid */
+  .provider-grid {
+    display: grid; gap: 18px;
+    grid-template-columns: 1fr;
+  }
+  .provider-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 26px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    transition: all 0.25s ease;
+  }
+  .provider-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--accent);
+    box-shadow: var(--shadow-lg);
+  }
+  .provider-name {
+    font-weight: 700; font-size: 16px; margin: 0 0 8px;
+    display: flex; align-items: center; gap: 10px; color: var(--fg);
+  }
+  .provider-icon {
+    width: 38px; height: 38px; border-radius: 11px; flex: none;
+    background: var(--accent-soft); border: 1px solid var(--border);
+    display: grid; place-items: center;
+  }
+  .provider-icon img { width: 62%; height: 62%; display: block; }
+  .provider-icon .initials {
+    font-weight: 900; font-size: 14px; color: var(--accent); letter-spacing: -0.02em;
+  }
+  .provider-icon.bleed { background: none; border: none; padding: 0; }
+  .provider-icon.bleed img { width: 100%; height: 100%; border-radius: 11px; }
+
+  .provider-tokens { display: inline-flex; align-items: baseline; gap: 5px; margin: 14px 0 10px; }
+  .provider-tokens .num {
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    font-size: 26px; font-weight: 700; letter-spacing: -0.03em;
+    color: var(--fg); font-variant-numeric: tabular-nums;
+  }
+  .provider-tokens .unit { font-size: 13px; color: var(--accent); font-weight: 700; }
+  .provider-tokens .label { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .provider-models { color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .provider-models b { color: var(--fg); font-weight: 700; }
+
+  /* Steps */
+  .steps {
+    display: grid; gap: 18px;
+    grid-template-columns: 1fr;
+  }
+  .step {
+    background: var(--card); border-radius: var(--radius);
+    padding: 30px; border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    transition: all 0.25s ease;
+  }
+  .step:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .step-num {
+    display: inline-grid; place-items: center;
+    width: 38px; height: 38px; border-radius: 12px;
+    background: var(--accent); color: #ffffff;
+    font-weight: 900; margin-bottom: 16px;
+  }
+  .step h3 { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: var(--fg); }
+  .step p { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+  /* Terminal (dark code window on the light page) */
+  .terminal {
+    max-width: 780px; margin: 0 auto;
+    background: #1a1a1a; color: #f4efe4;
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow-lg);
+    border: 1px solid #2a2a2a;
+  }
+  .terminal-chrome {
+    display: flex; align-items: center; gap: 8px;
+    padding: 14px 20px;
+    background: rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .terminal-chrome .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot-red { background: #ef4444; }
+  .dot-yellow { background: #eab308; }
+  .dot-green { background: #22c55e; }
+  .terminal-chrome .filename {
+    margin-left: 12px; color: rgba(244, 239, 228, 0.6);
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    font-size: 12.5px; letter-spacing: 0.05em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .terminal-body {
+    padding: 26px 30px;
+    font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+    font-size: 14px; line-height: 1.85;
+    overflow-x: auto; margin: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  .terminal-body .prompt { color: #ffa040; user-select: none; margin-right: 10px; font-weight: 700; }
+  .terminal-body .c { color: rgba(244, 239, 228, 0.5); font-style: italic; }
+  .terminal-body .k { color: #38bdf8; font-weight: 700; }
+  .terminal-body .s { color: #f472b6; }
+  .terminal-body .blank { display: block; height: 0.4em; }
+
+  /* Footer */
+  footer {
+    margin-top: 80px; padding: 48px 0;
+    border-top: 1px solid var(--border);
+    color: var(--muted); font-size: 13.5px;
+    text-align: center;
+  }
+  footer a { color: var(--accent); text-decoration: none; font-weight: 700; transition: color 0.2s; }
+  footer a:hover { text-decoration: underline; }
+
+  /* Responsive */
+  @media (min-width: 640px) {
+    .provider-grid { grid-template-columns: repeat(2, 1fr); }
+    .steps { grid-template-columns: repeat(2, 1fr); }
+    .hero { padding: 90px 0 48px; }
+  }
+  @media (min-width: 1024px) {
+    .provider-grid { grid-template-columns: repeat(3, 1fr); }
+    .steps { grid-template-columns: repeat(3, 1fr); }
+    section { padding: 64px 0; }
+  }
+  @media (min-width: 1280px) {
+    .provider-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+  @media (max-width: 480px) {
+    .container { padding: 0 16px; }
+    .hero { padding: 56px 0 32px; }
+    .tokens-stat { padding: 44px 20px; margin: 44px auto; }
+    .provider-card, .step { padding: 22px; }
+    .terminal-body { padding: 20px 18px; font-size: 13px; }
+    .btn { width: 100%; }
+    nav { justify-content: center; text-align: center; }
+    .nav-links { justify-content: center; }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <nav>
+      <a class="brand" href="#">
+        <span class="brand-mark">
+          <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="16" cy="16" r="10" fill="#ffffff"/>
+            <circle cx="16" cy="16" r="4" fill="#1a1a1a"/>
+          </svg>
+        </span>
+        <span>Cosmox Multi-LLM</span>
+      </a>
+      <div class="nav-links">
+        <a href="#providers">Providers</a>
+        <a href="#why">Why</a>
+        <a href="#faq">FAQ</a>
+        <a href="#start">Quick start</a>
+        <a href="https://github.com/cosmoxorigin/cosmox-multi-llm" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <span class="badge"><span class="badge-dot"></span> 103 free models · 15 providers · self-hosted</span>
+      <h1>One key.<br><span class="accent">1 billion</span> free tokens.<br>Every month.</h1>
+      <p class="subtitle">A free, self-hosted, OpenAI-compatible LLM API gateway that routes across 15 free-tier LLM providers. Bring your own keys; the router spends each provider's budget before it falls over to the next.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/cosmoxorigin/cosmox-multi-llm" target="_blank" rel="noopener">View on GitHub →</a>
+        <a class="btn btn-secondary" href="#start">Quick start</a>
+      </div>
+    </header>
+
+    <div class="tokens-stat">
+      <div class="tokens-label">Aggregate monthly free budget</div>
+      <div class="tokens-number">1B</div>
+      <div class="tokens-unit">tokens · per month</div>
+      <div class="tokens-sub">Across 103 free-tier models on 15 providers. No credit card on any of them.</div>
+    </div>
+
+    <section id="providers">
+      <div class="section-header">
+        <div class="section-eyebrow">The catalog</div>
+        <h2>Every free tier worth using</h2>
+        <p class="section-sub">Only providers with <strong>recurring</strong> free quotas, no credit card required, and a self-serve API.</p>
+      </div>
+      <div class="provider-grid">
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><img src="logos/google.svg" alt="" /></span>Google Gemini</div>
+          <div class="provider-tokens"><span class="num">~3M</span><span class="unit">/mo</span><span class="label">per model</span></div>
+          <div class="provider-models">Gemini 4 Hydrogen · Gemini 3.8 Flash · Gemini 3.5 Flash · Flash-Lite. <b>10 models</b>.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><img src="logos/openrouter.svg" alt="" /></span>OpenRouter</div>
+          <div class="provider-tokens"><span class="num">~6M</span><span class="unit">/mo</span><span class="label">per model</span></div>
+          <div class="provider-models">10 <code>:free</code> models — Nemotron 3 Ultra, Particle-1, ERNIE 5.5, Flint…</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><img src="logos/cerebras.svg" alt="" /></span>Cerebras</div>
+          <div class="provider-tokens"><span class="num">~30M</span><span class="unit">/mo</span><span class="label">shared</span></div>
+          <div class="provider-models">GPT-OSS 120B · Qwen3.8 27B. <b>300 RPM</b>. Fastest tokens you'll ever see.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><img src="logos/groq.svg" alt="" /></span>Groq</div>
+          <div class="provider-tokens"><span class="num">~6M</span><span class="unit">/mo</span><span class="label">per model</span></div>
+          <div class="provider-models">Qwen3.8 27B · GPT-OSS 120B/20B. <b>1000 RPD</b>. 4 models.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><img src="logos/nvidia.svg" alt="" /></span>NVIDIA NIM</div>
+          <div class="provider-tokens"><span class="num">~3M</span><span class="unit">/mo</span><span class="label">credits-based</span></div>
+          <div class="provider-models">Kimi K3.1 Pro · Mistral Large 4 · Nemotron 3 Ultra. 13 models on the NIM free credit pool.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><img src="logos/cloudflare.svg" alt="" /></span>Cloudflare Workers AI</div>
+          <div class="provider-tokens"><span class="num">~20M</span><span class="unit">/mo</span><span class="label">shared</span></div>
+          <div class="provider-models">DeepSeek V4.1 Flash · GLM-5.3 · Kimi K2.6. <b>18 models · 10K Neurons/day</b>.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><img src="logos/cohere.svg" alt="" /></span>Cohere</div>
+          <div class="provider-tokens"><span class="num">~1-2M</span><span class="unit">/mo</span><span class="label">shared</span></div>
+          <div class="provider-models">Command A+ · Command A Vision · North Mini Code. Trial key: <b>1000 calls/month</b>, 20 RPM.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><img src="logos/zai.svg" alt="" /></span>Z.ai (Zhipu)</div>
+          <div class="provider-tokens"><span class="num">~30M</span><span class="unit">/mo</span><span class="label">shared</span></div>
+          <div class="provider-models">GLM-4.5 Flash · GLM-4.7 Flash · GLM-4.6V Flash. All free, no card.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><span class="initials">HF</span></span>HuggingFace Router</div>
+          <div class="provider-tokens"><span class="num">~1-3M</span><span class="unit">/mo</span><span class="label">per model</span></div>
+          <div class="provider-models">DeepSeek V4.1 Flash · GLM-5.3 · MiniMax M3.1 Flash. Router credit $0.10/mo, no card.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><span class="initials">Ol</span></span>Ollama Cloud</div>
+          <div class="provider-tokens"><span class="num">5h</span><span class="unit">sessions</span><span class="label">free tier</span></div>
+          <div class="provider-models">Qwen3-Coder 480B · GLM-4.7 · GPT-OSS 120B · Cogito 2.1 671B. 1 concurrent model.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><span class="initials">Ki</span></span>Kilo Gateway</div>
+          <div class="provider-tokens"><span class="num">200</span><span class="unit">req/hr</span><span class="label">anonymous</span></div>
+          <div class="provider-models">9 free models incl. Nemotron 3 Ultra, Reflection Beam. Anonymous access works.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><span class="initials">Po</span></span>Pollinations</div>
+          <div class="provider-tokens"><span class="num">1</span><span class="unit">model</span><span class="label">anonymous</span></div>
+          <div class="provider-models">GPT-OSS 20B (openai-fast). Anonymous tier, no key needed.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><span class="initials">7</span></span>LLM7</div>
+          <div class="provider-tokens"><span class="num">100</span><span class="unit">req/hr</span><span class="label">free</span></div>
+          <div class="provider-models">GPT-OSS 20B · Codestral · Mistral Nemo. Anonymous access works.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><span class="initials">OV</span></span>OVHcloud AI</div>
+          <div class="provider-tokens"><span class="num">2</span><span class="unit">RPM</span><span class="label">anonymous</span></div>
+          <div class="provider-models">Olala Mini 7B · Summarise · Translate. Anonymous tier, no key needed.</div>
+        </div>
+        <div class="provider-card">
+          <div class="provider-name"><span class="provider-icon"><img src="logos/sambanova.jpg" alt="" /></span>SambaNova</div>
+          <div class="provider-tokens"><span class="num">~3M</span><span class="unit">/mo</span><span class="label">shared</span></div>
+          <div class="provider-models">GPT-OSS 120B · Gemma 4 31B. 2 models.</div>
+        </div>
+      </div>
+      <p class="grid-note">Retired in 2026: GitHub Models (July) and Mistral's free API (November). Their rows stay in the database, disabled, and can be re-enabled if either tier returns.</p>
+    </section>
+
+    <section id="why">
+      <div class="section-header">
+        <div class="section-eyebrow">Why it exists</div>
+        <h2>One free LLM API, fifteen providers behind it</h2>
+        <p class="section-sub">Every serious AI lab offers a free tier. On its own each one is a toy. Stacked together they add up to roughly 1 billion tokens a month of working inference.</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <h3>One endpoint for every model</h3>
+          <p>A single OpenAI-compatible <code>/v1/chat/completions</code> endpoint. Point any OpenAI client at it and switch models without rewriting code.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h3>Automatic fallback</h3>
+          <p>When a provider returns a 429 or 5xx, the router moves to the next model in your chain, up to 20 attempts per request. No manual retries.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h3>Your keys stay yours</h3>
+          <p>Provider keys are encrypted with AES-256-GCM before they touch SQLite. Your apps only ever see one unified key.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="section-header">
+        <div class="section-eyebrow">FAQ</div>
+        <h2>Free LLM API questions</h2>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <h3>Is it really free?</h3>
+          <p>Yes. Every provider in the catalog offers a free tier with no credit card required, adding up to roughly 1 billion tokens a month combined.</p>
+        </div>
+        <div class="step">
+          <h3>How do I use it with my app?</h3>
+          <p>Point any OpenAI-compatible client at <code>http://localhost:3001/v1</code> with your unified key. LangChain, Continue, Cursor, curl, anything that speaks the OpenAI API works.</p>
+        </div>
+        <div class="step">
+          <h3>What happens on rate limits?</h3>
+          <p>The router falls over to the next model in your fallback chain automatically, up to 20 attempts, and puts the limited key on a short cooldown.</p>
+        </div>
+        <div class="step">
+          <h3>Which models are included?</h3>
+          <p>103 models across 15 providers, including Gemini 4 Hydrogen, GPT-OSS 120B, DeepSeek V4.1 Flash, Kimi K3.1 Pro, and Nemotron 3 Ultra.</p>
+        </div>
+        <div class="step">
+          <h3>Is my API key safe?</h3>
+          <p>Keys are encrypted with AES-256-GCM at rest and decrypted in memory just before a request. The project is single-user by design, so run it for yourself.</p>
+        </div>
+        <div class="step">
+          <h3>Can I self-host it?</h3>
+          <p>Yes. It runs anywhere Node 20+ runs: Windows, macOS, Linux, or a Raspberry Pi, at around 40 MB RAM idle.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="start">
+      <div class="section-header">
+        <div class="section-eyebrow">Three minutes to first token</div>
+        <h2>Quick start</h2>
+      </div>
+
+      <div class="steps" style="margin-bottom: 36px;">
+        <div class="step">
+          <div class="step-num">1</div>
+          <h3>Clone &amp; install</h3>
+          <p>Node 20+ required. <code>better-sqlite3</code> brings prebuilt binaries, no compile step.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h3>Drop in your keys</h3>
+          <p>Sign up free at each provider, paste keys into the dashboard. No credit card needed for any of them.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h3>Point your SDK</h3>
+          <p>Set <code>base_url</code> to your local proxy. Use any OpenAI-compatible client: Cursor, the SDK, curl, anything.</p>
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-chrome">
+          <span class="dot dot-red"></span>
+          <span class="dot dot-yellow"></span>
+          <span class="dot dot-green"></span>
+          <span class="filename">~/cosmox-multi-llm · zsh</span>
+        </div>
+        <pre class="terminal-body"><span class="c"># 1. clone, install, run</span>
+<span class="prompt">$</span><span class="k">git</span> clone https://github.com/cosmoxorigin/cosmox-multi-llm.git
+<span class="prompt">$</span><span class="k">cd</span> cosmox-multi-llm
+<span class="prompt">$</span>npm install <span class="k">&amp;&amp;</span> npm run dev
+<span class="blank"></span>
+<span class="c"># 2. open http://localhost:3001, paste keys in the UI</span>
+<span class="blank"></span>
+<span class="c"># 3. call it like OpenAI</span>
+<span class="prompt">$</span><span class="k">curl</span> http://localhost:3001/v1/chat/completions \
+    -H <span class="s">"Content-Type: application/json"</span> \
+    -d <span class="s">'{"messages":[{"role":"user","content":"hi"}]}'</span></pre>
+      </div>
+    </section>
+
+    <footer>
+      <p>Cosmox Multi-LLM, open source, self-hosted, single-user. <a href="https://github.com/cosmoxorigin/cosmox-multi-llm" target="_blank" rel="noopener">github.com/cosmoxorigin/cosmox-multi-llm</a></p>
+      <p style="margin-top: 6px; opacity: 0.7;">Built for personal use only. Each provider's ToS applies, don't expose this proxy publicly.</p>
+    </footer>
+  </div>
+</body>
+</html>
