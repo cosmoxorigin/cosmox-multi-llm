@@ -7,11 +7,12 @@ import { apiFetch } from '@/lib/api'
 import { getPlatformMeta, getGatewayBaseUrl } from '@/lib/platforms'
 import { ModelSelector, type ChatModel } from '@/components/features/playground/model-selector'
 import { ChatBubble } from '@/components/features/playground/chat-bubble'
-import { ChatInput } from '@/components/features/playground/chat-input'
+import { ChatInput, type AttachedDocument } from '@/components/features/playground/chat-input'
 import { ParamsPanel } from '@/components/features/playground/params-panel'
 import { ViewCodeModal } from '@/components/features/playground/view-code-modal'
 import { useChatHistory } from '@/lib/chat-history-context'
 import type { ChatMessage, ChatMessageContent } from '@/lib/chat-utils'
+import type { CustomProvider } from '../../../shared/types'
 import { Mail, Lightbulb, CalendarDays, Braces, ArrowUpRight, Code2, SlidersHorizontal, PanelLeft, KeyRound, ChevronDown, Copy, Check, X } from 'lucide-react'
 
 interface ChatRequestPayload {
@@ -19,6 +20,7 @@ interface ChatRequestPayload {
   temperature: number
   max_tokens: number
   top_p: number
+  stream?: boolean
   model?: string
 }
 
@@ -46,7 +48,9 @@ export default function PlaygroundPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState('')
   const [attachment, setAttachment] = useState<string | null>(null)
+  const [attachedDoc, setAttachedDoc] = useState<AttachedDocument | null>(null)
   const [loading, setLoading] = useState(false)
+  const abortControllerRef = useRef<AbortController | null>(null)
   const [selectedModel, setSelectedModel] = useState<string>(() => {
     const provider = new URLSearchParams(window.location.search).get('provider')
     return provider && getPlatformMeta(provider).value === provider ? provider + '::' + (new URLSearchParams(window.location.search).get('model') || 'auto') : 'auto'
@@ -55,7 +59,7 @@ export default function PlaygroundPage() {
   // Developer Parameters States
   const [systemPrompt, setSystemPrompt] = useState('')
   const [temperature, setTemperature] = useState(0.7)
-  const [maxTokens, setMaxTokens] = useState(2048)
+  const [maxTokens, setMaxTokens] = useState(4096)
   const [topP, setTopP] = useState(1.0)
 
   // Separate inline desktop toggle (xl+) from slide-over drawer (< xl) so resizing never triggers a modal popup
@@ -74,7 +78,14 @@ export default function PlaygroundPage() {
     queryFn: () => apiFetch('/api/health'),
     retry: 1,
   })
-  const hasProvider = health.data?.platforms.some(p => p.totalKeys > 0)
+  const customProvidersQuery = useQuery<CustomProvider[]>({
+    queryKey: ['custom-providers'],
+    queryFn: () => apiFetch('/api/custom-providers'),
+    refetchInterval: 30000,
+    retry: 1,
+  })
+  const enabledCustom = (customProvidersQuery.data ?? []).filter(c => c.enabled)
+  const hasProvider = Boolean(health.data?.platforms.some(p => p.totalKeys > 0) || enabledCustom.length > 0)
 
   const { data: keyData } = useQuery<{ apiKey: string }>({
     queryKey: ['unified-key'],
@@ -87,10 +98,22 @@ export default function PlaygroundPage() {
     refetchInterval: 20000,
     retry: 1,
   })
-  const providers = health.data?.platforms.map(p => p.platform) ?? []
+  const customKinds = Array.from(new Set(enabledCustom.map(c => c.kind)))
+  const providers = [...(health.data?.platforms.map(p => p.platform) ?? []), ...customKinds]
   const usable = new Set(health.data?.keys?.filter(k => k.enabled && k.status !== 'invalid').map(k => k.platform))
-  const availableModels = (catalog.data ?? []).filter(m =>
+  const cloudModels = (catalog.data ?? []).filter(m =>
     m.enabled && m.fallbackEnabled && m.keyCount > 0 && usable.has(m.platform))
+  const customModels: ChatModel[] = enabledCustom.map(c => ({
+    id: -c.id,
+    modelId: c.modelId,
+    displayName: `${c.name} (${c.modelId})`,
+    platform: c.kind,
+    enabled: true,
+    fallbackEnabled: true,
+    verified: true,
+    keyCount: 1,
+  }))
+  const availableModels = [...cloudModels, ...customModels]
   const [connectionOpen,setConnectionOpen]=useState(false)
   const [copied,setCopied]=useState(false)
   const connection=useRef<HTMLDivElement>(null)
@@ -127,8 +150,9 @@ export default function PlaygroundPage() {
     setSelectedModel(route)
     setChatKey(key)
     const m=availableModels.find(m=>m.platform+'::'+m.modelId===route)
-    setResult(test&&m?'Testing…':'')
-    setProbe(test&&m?{route,key,id:m.id,attempt:Date.now()}:null)
+    const probeable = Boolean(test && m && m.id > 0)
+    setResult(probeable?'Testing…':'')
+    setProbe(probeable && m?{route,key,id:m.id,attempt:Date.now()}:null)
   }
   useEffect(()=>{
     if(!probe)return
@@ -154,13 +178,13 @@ export default function PlaygroundPage() {
       setMessages(activeThread.messages || [])
       setSystemPrompt(activeThread.systemPrompt ?? '')
       setTemperature(activeThread.temperature ?? 0.7)
-      setMaxTokens(activeThread.maxTokens ?? 2048)
+      setMaxTokens(activeThread.maxTokens ?? 4096)
       setTopP(activeThread.topP ?? 1.0)
     } else {
       setMessages([])
       setSystemPrompt('')
       setTemperature(0.7)
-      setMaxTokens(2048)
+      setMaxTokens(4096)
       setTopP(1.0)
     }
   }, [activeThreadId, activeThread])
@@ -193,12 +217,19 @@ export default function PlaygroundPage() {
     }
   }
 
+  const handleStop = () => {
+    abortControllerRef.current?.abort()
+  }
+
   const dispatchCompletion = async (
     historyMsgs: ChatMessage[],
     persistNewTitle?: string
   ) => {
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if(chatKey!=='auto')headers['X-Cosmox-Key-Id']=chatKey
+    if (chatKey !== 'auto' && provider !== 'local' && provider !== 'custom') headers['X-Cosmox-Key-Id'] = chatKey
     if (keyData?.apiKey) headers['Authorization'] = `Bearer ${keyData.apiKey}`
 
     const requestMessages: ChatRequestPayload['messages'] = []
@@ -207,81 +238,212 @@ export default function PlaygroundPage() {
     if (systemPrompt.trim()) {
       requestMessages.push({ role: 'system', content: systemPrompt })
     }
-    historyMsgs.forEach((m) => {
-      requestMessages.push({ role: m.role, content: m.content })
-    })
+    for (const m of historyMsgs) {
+      if (m.meta?.isError) continue
+      if (m.role === 'assistant' && typeof m.content === 'string' && m.content.startsWith('Error: ')) continue
+      const prev = requestMessages[requestMessages.length - 1]
+      if (prev && prev.role === m.role && typeof prev.content === 'string' && typeof m.content === 'string') {
+        prev.content = `${prev.content}\n\n${m.content}`
+      } else {
+        requestMessages.push({ role: m.role, content: m.content })
+      }
+    }
 
     const body: ChatRequestPayload = {
       messages: requestMessages,
       temperature,
       max_tokens: maxTokens,
       top_p: topP,
+      stream: true,
     }
     if (selectedModel !== 'auto') body.model = selectedModel
 
     const base = import.meta.env.BASE_URL.replace(/\/$/, '')
     const start = Date.now()
-    const res = await fetch(`${base}/v1/chat/completions`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-    })
+    let streamedText = ''
+    let activeMeta: ChatMessage['meta'] = {}
 
-    const latency = Date.now() - start
-    const routedVia = res.headers.get('X-Routed-Via')
-    const fallbackAttempts = res.headers.get('X-Fallback-Attempts')
+    try {
+      const res = await fetch(`${base}/v1/chat/completions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      })
 
-    if (!res.ok) {
-      const errBody = (await res.json().catch(() => ({
-        error: { message: `HTTP ${res.status}` },
-      }))) as ChatCompletionResponse
-      const assistantErrorMsg: ChatMessage = {
-        role: 'assistant',
-        content: `Error: ${errBody.error?.message ?? 'Unknown error'}`,
-      }
-      const finalMsgs = [...historyMsgs, assistantErrorMsg]
-      setMessages(finalMsgs)
-      if (activeThreadId) {
-        updateThread(activeThreadId, finalMsgs, systemPrompt, temperature, maxTokens, topP)
-      }
-      return
-    }
+      const latency = Date.now() - start
+      const routedVia = res.headers.get('X-Routed-Via')
+      const fallbackAttempts = res.headers.get('X-Fallback-Attempts')
+      const requestId = res.headers.get('X-Request-Id') ?? undefined
+      const cached = res.headers.get('X-Cache') === 'HIT'
 
-    const data = (await res.json()) as ChatCompletionResponse
-    const content = data.choices?.[0]?.message?.content ?? JSON.stringify(data, null, 2)
-    const via =
-      data._routed_via ??
-      (routedVia
-        ? {
-            platform: routedVia.split('/')[0],
-            model: routedVia.split('/').slice(1).join('/'),
-          }
-        : undefined)
-
-    const assistantMsg: ChatMessage = {
-      role: 'assistant',
-      content,
-      meta: {
-        platform: via?.platform,
-        model: via?.model,
+      activeMeta = {
+        platform: routedVia ? routedVia.split('/')[0] : undefined,
+        model: routedVia ? routedVia.split('/').slice(1).join('/') : undefined,
         latency,
         fallbackAttempts: fallbackAttempts ? parseInt(fallbackAttempts, 10) : undefined,
-      },
-    }
+        requestId,
+        cached,
+      }
 
-    const finalMessages = [...historyMsgs, assistantMsg]
-    setMessages(finalMessages)
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({
+          error: { message: `HTTP ${res.status}` },
+        }))) as ChatCompletionResponse
+        const assistantErrorMsg: ChatMessage = {
+          role: 'assistant',
+          content: `Error: ${errBody.error?.message ?? 'Unknown error'}`,
+          meta: { requestId, isError: true },
+        }
+        const finalMsgs = [...historyMsgs, assistantErrorMsg]
+        setMessages(finalMsgs)
+        if (activeThreadId) {
+          updateThread(activeThreadId, finalMsgs, systemPrompt, temperature, maxTokens, topP)
+        }
+        return
+      }
 
-    if (!activeThreadId && persistNewTitle) {
-      createThread(persistNewTitle, finalMessages, systemPrompt, temperature, maxTokens, topP)
-    } else if (activeThreadId) {
-      updateThread(activeThreadId, finalMessages, systemPrompt, temperature, maxTokens, topP)
+      const contentType = res.headers.get('content-type') ?? ''
+      if (contentType.includes('text/event-stream') && res.body) {
+        const reader = res.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        let thinkingText = ''
+        let lastFinishReason: string | undefined
+
+        const handleSseLine = (rawLine: string) => {
+          const line = rawLine.trim()
+          if (!line.startsWith('data: ')) return
+          const payload = line.slice(6).trim()
+          if (!payload || payload === '[DONE]') return
+          try {
+            const parsed = JSON.parse(payload) as {
+              choices?: Array<{
+                delta?: { content?: string; reasoning_content?: string; reasoning?: string }
+                finish_reason?: string | null
+              }>
+              error?: { message?: string }
+            }
+            if (parsed.error?.message) {
+              streamedText += `\n\n[Stream error: ${parsed.error.message}]`
+            }
+            const choice = parsed.choices?.[0]
+            if (choice?.finish_reason) lastFinishReason = choice.finish_reason
+            const delta = choice?.delta?.content
+            const reasoning = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning
+            if (reasoning) {
+              thinkingText += reasoning
+              if (!streamedText) {
+                const liveMeta = { ...activeMeta, latency: Date.now() - start }
+                setMessages([...historyMsgs, { role: 'assistant', content: `_Thinking…_\n\n${thinkingText.slice(-400)}`, meta: liveMeta }])
+              }
+            }
+            if (delta) {
+              streamedText += delta
+              const liveMeta = { ...activeMeta, latency: Date.now() - start }
+              setMessages([...historyMsgs, { role: 'assistant', content: streamedText, meta: liveMeta }])
+            }
+          } catch {
+            // Ignore malformed partial SSE frame
+          }
+        }
+
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() ?? ''
+          for (const rawLine of lines) handleSseLine(rawLine)
+        }
+        if (buffer.trim()) handleSseLine(buffer)
+
+        const finalMeta = { ...activeMeta, latency: Date.now() - start, finishReason: lastFinishReason }
+        const assistantMsg: ChatMessage = {
+          role: 'assistant',
+          content: streamedText || thinkingText || '(empty response)',
+          meta: finalMeta,
+        }
+        const finalMessages = [...historyMsgs, assistantMsg]
+        setMessages(finalMessages)
+        if (!activeThreadId && persistNewTitle) {
+          createThread(persistNewTitle, finalMessages, systemPrompt, temperature, maxTokens, topP)
+        } else if (activeThreadId) {
+          updateThread(activeThreadId, finalMessages, systemPrompt, temperature, maxTokens, topP)
+        }
+        return
+      }
+
+      const data = (await res.json()) as ChatCompletionResponse
+      const content = data.choices?.[0]?.message?.content ?? JSON.stringify(data, null, 2)
+      const via =
+        data._routed_via ??
+        (routedVia
+          ? {
+              platform: routedVia.split('/')[0],
+              model: routedVia.split('/').slice(1).join('/'),
+            }
+          : undefined)
+
+      const assistantMsg: ChatMessage = {
+        role: 'assistant',
+        content,
+        meta: {
+          platform: via?.platform,
+          model: via?.model,
+          latency: Date.now() - start,
+          fallbackAttempts: fallbackAttempts ? parseInt(fallbackAttempts, 10) : undefined,
+          requestId,
+          cached,
+        },
+      }
+
+      const finalMessages = [...historyMsgs, assistantMsg]
+      setMessages(finalMessages)
+
+      if (!activeThreadId && persistNewTitle) {
+        createThread(persistNewTitle, finalMessages, systemPrompt, temperature, maxTokens, topP)
+      } else if (activeThreadId) {
+        updateThread(activeThreadId, finalMessages, systemPrompt, temperature, maxTokens, topP)
+      }
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        if (streamedText.trim()) {
+          const stoppedMsgs = [
+            ...historyMsgs,
+            {
+              role: 'assistant' as const,
+              content: streamedText + '\n\n_[Stopped]_',
+              meta: { ...activeMeta, latency: Date.now() - start },
+            },
+          ]
+          setMessages(stoppedMsgs)
+          if (!activeThreadId && persistNewTitle) {
+            createThread(persistNewTitle, stoppedMsgs, systemPrompt, temperature, maxTokens, topP)
+          } else if (activeThreadId) {
+            updateThread(activeThreadId, stoppedMsgs, systemPrompt, temperature, maxTokens, topP)
+          }
+        } else {
+          setMessages(historyMsgs)
+        }
+        return
+      }
+      throw err
+    } finally {
+      abortControllerRef.current = null
     }
   }
 
   const handleSend = async () => {
-    const text = input.trim()
-    if ((!text && !attachment) || loading) return
+    const rawText = input.trim()
+    if ((!rawText && !attachment && !attachedDoc) || loading) return
+
+    const docPrefix = attachedDoc
+      ? `[Document: ${attachedDoc.name}]\n\`\`\`\n${attachedDoc.text.slice(0, 48000)}\n\`\`\``
+      : ''
+    const text = docPrefix
+      ? (rawText ? `${docPrefix}\n\n${rawText}` : `${docPrefix}\n\nSummarize the attached document.`)
+      : rawText
 
     const userContent: ChatMessageContent = attachment
       ? [
@@ -295,11 +457,13 @@ export default function PlaygroundPage() {
     setMessages(newMessages)
     setInput('')
     setAttachment(null)
+    setAttachedDoc(null)
     setLoading(true)
 
     try {
-      const firstLine = (text || 'Image query').slice(0, 24)
-      const title = firstLine + (text.length > 24 ? '…' : '')
+      const labelSource = rawText || attachedDoc?.name || 'Image query'
+      const firstLine = labelSource.slice(0, 24)
+      const title = firstLine + (labelSource.length > 24 ? '…' : '')
       await dispatchCompletion(newMessages, title)
     } catch (err: unknown) {
       setMessages([
@@ -307,6 +471,30 @@ export default function PlaygroundPage() {
         {
           role: 'assistant',
           content: `Error: ${getErrorMessage(err)}`,
+          meta: { isError: true },
+        },
+      ])
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: ['token-usage'] })
+      setLoading(false)
+    }
+  }
+
+  const handleContinue = async () => {
+    if (loading || messages.length === 0) return
+    const continueUserMsg: ChatMessage = { role: 'user', content: 'Continue exactly where you left off without repeating previous text.' }
+    const newMessages = [...messages, continueUserMsg]
+    setMessages(newMessages)
+    setLoading(true)
+    try {
+      await dispatchCompletion(newMessages)
+    } catch (err: unknown) {
+      setMessages([
+        ...newMessages,
+        {
+          role: 'assistant',
+          content: `Error: ${getErrorMessage(err)}`,
+          meta: { isError: true },
         },
       ])
     } finally {
@@ -335,6 +523,7 @@ export default function PlaygroundPage() {
         {
           role: 'assistant',
           content: `Error: ${getErrorMessage(err)}`,
+          meta: { isError: true },
         },
       ])
     } finally {
@@ -408,7 +597,7 @@ export default function PlaygroundPage() {
                 </button>
                 {connectionOpen&&<section className="connection-pop" aria-label="Connection options">
                   <div className="connection-head"><strong>Connection</strong><Link to="/keys">Manage keys</Link></div>
-                  {provider==='auto'?<p>Select a provider to choose a key.</p>:<label>API key
+                  {provider==='auto'?<p>Select a provider to choose a key.</p>:(provider==='local'||provider==='custom')?<p>Uses the endpoint configured in Gateway settings.</p>:<label>API key
                 <select aria-label="Chat API key" value={chatKey} disabled={loading} onChange={e=>chooseRoute(selectedModel,e.target.value)}>
                   <option value="auto">Auto · failover</option>
                   {chatKey!=='auto'&&!options.some(k=>String(k.id)===chatKey)&&<option disabled value={chatKey}>Unavailable</option>}
@@ -526,9 +715,10 @@ export default function PlaygroundPage() {
                     content={msg.content}
                     meta={msg.meta}
                     onRegenerate={() => handleRegenerate(i)}
+                    onContinue={i === messages.length - 1 ? handleContinue : undefined}
                   />
                 ))}
-                {loading && (
+                {loading && messages[messages.length - 1]?.role !== 'assistant' && (
                   <div className="flex justify-start mb-3 select-none">
                     <div className="bg-white border border-indigo-500/10 rounded-2xl px-4 py-3 shadow-[0_2px_8px_rgba(99,102,241,0.02)]">
                       <div className="flex gap-1.5 items-center">
@@ -549,7 +739,10 @@ export default function PlaygroundPage() {
             setInput={setInput}
             attachment={attachment}
             setAttachment={setAttachment}
+            attachedDoc={attachedDoc}
+            setAttachedDoc={setAttachedDoc}
             onSend={handleSend}
+            onStop={handleStop}
             onClear={newChat}
             loading={loading}
             hasMessages={messages.length > 0}

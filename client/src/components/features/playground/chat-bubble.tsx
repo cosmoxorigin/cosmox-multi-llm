@@ -24,8 +24,13 @@ interface ChatBubbleProps {
     model?: string
     latency?: number
     fallbackAttempts?: number
+    requestId?: string
+    cached?: boolean
+    finishReason?: string
+    isError?: boolean
   }
   onRegenerate?: () => void
+  onContinue?: () => void
 }
 
 function CodeBlock({ code, lang, isUser }: { code: string; lang: string; isUser: boolean }) {
@@ -192,7 +197,7 @@ function renderMarkdown(text: string, isUser: boolean): React.ReactNode {
   return <div className="space-y-1 min-w-0">{parts}</div>
 }
 
-export function ChatBubble({ role, content, meta, onRegenerate }: ChatBubbleProps) {
+export function ChatBubble({ role, content, meta, onRegenerate, onContinue }: ChatBubbleProps) {
   const isUser = role === 'user'
 
   const [copied, setCopied] = useState(false)
@@ -377,7 +382,10 @@ export function ChatBubble({ role, content, meta, onRegenerate }: ChatBubbleProp
 
             <div className="text-[10px] text-slate-400 font-mono flex flex-wrap gap-2 justify-between pt-1 border-t border-indigo-500/5">
               <span>Token Estimate: ~{Math.round(textContent.length / 4)} tokens</span>
-              <span className="text-indigo-600 font-semibold">Router: Authenticated</span>
+              <span className="text-indigo-600 font-semibold">
+                {meta?.cached ? 'Cache: HIT' : 'Router: Authenticated'}
+                {meta?.requestId ? ` · Trace: ${meta.requestId}` : ''}
+              </span>
             </div>
           </div>
         )}
@@ -402,6 +410,17 @@ export function ChatBubble({ role, content, meta, onRegenerate }: ChatBubbleProp
             >
               {shared ? <Check className="size-3.5 text-emerald-500" /> : <Share2 className="size-3.5" />}
             </button>
+
+            {meta?.finishReason === 'length' && onContinue && (
+              <button
+                type="button"
+                onClick={onContinue}
+                className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300/60 text-amber-800 text-[11px] font-bold transition-all cursor-pointer"
+                title="Output hit max_tokens limit; click to continue generating"
+              >
+                Continue reply
+              </button>
+            )}
 
             {onRegenerate && (
               <button

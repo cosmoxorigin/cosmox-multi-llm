@@ -10,6 +10,9 @@ export interface ChatModel {
   fallbackEnabled: boolean
   verified?: boolean
   keyCount: number
+  supportsTools?: boolean
+  supportsVision?: boolean
+  supportsReasoning?: boolean
 }
 
 interface Props {
@@ -45,7 +48,7 @@ export function ModelSelector({ value, onChange, availableModels, providers, loa
         onChange={e => onChange(provider + '::' + e.target.value)}>
         <option value="auto">{provider === 'auto' ? 'Auto routing' : models.length ? 'Auto routing' : 'No enabled models'}</option>
         {missing && model !== 'auto' && <option value={model} disabled>Unavailable</option>}
-        {models.map(m => <option key={m.modelId} title={m.modelId} value={m.modelId}>{m.verified ? '✓ ' : ''}{m.displayName}</option>)}
+        {models.map(m => <option key={m.modelId} title={m.modelId} value={m.modelId}>{m.verified ? '✓ ' : ''}{m.displayName}{m.supportsVision ? ' · Vision' : ''}{m.supportsReasoning ? ' · Reasoning' : ''}</option>)}
       </select>
     </label>
     {keyControl}

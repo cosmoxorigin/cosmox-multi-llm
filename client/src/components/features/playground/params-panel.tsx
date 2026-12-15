@@ -1,5 +1,32 @@
+import { useState } from 'react'
 import { Label } from '@/components/ui/label'
-import { SlidersHorizontal, Sparkles } from 'lucide-react'
+import { SlidersHorizontal, Sparkles, BookmarkPlus, X } from 'lucide-react'
+
+interface PromptPreset {
+  id: string
+  name: string
+  prompt: string
+  custom?: boolean
+}
+
+const BUILTIN_PRESETS: PromptPreset[] = [
+  { id: 'coding', name: 'Coding', prompt: 'You are a senior software engineer. Write clean, production-ready code with clear explanations and no filler.' },
+  { id: 'json', name: 'Strict JSON', prompt: 'Return valid JSON only. Do not include markdown fences, comments, or extra prose.' },
+  { id: 'review', name: 'Auditor', prompt: 'Audit the supplied input strictly for bugs, security risks, edge cases, and missing error handling.' },
+  { id: 'concise', name: 'Concise', prompt: 'Answer concisely using short direct bullet points. Skip preambles.' },
+]
+
+const PRESETS_KEY = 'cosmox_prompt_presets_v1'
+
+function loadCustomPresets(): PromptPreset[] {
+  try {
+    const raw = localStorage.getItem(PRESETS_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
 
 interface ParamsPanelProps {
   systemPrompt: string
@@ -22,6 +49,25 @@ export function ParamsPanel({
   topP,
   setTopP,
 }: ParamsPanelProps) {
+  const [customPresets, setCustomPresets] = useState<PromptPreset[]>(() => loadCustomPresets())
+  const allPresets = [...BUILTIN_PRESETS, ...customPresets]
+
+  const saveCurrentPreset = () => {
+    const trimmed = systemPrompt.trim()
+    if (!trimmed) return
+    const name = window.prompt('Preset name:')?.trim()
+    if (!name) return
+    const next = [...customPresets, { id: `custom-${Date.now()}`, name: name.slice(0, 24), prompt: trimmed, custom: true }]
+    setCustomPresets(next)
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(next))
+  }
+
+  const removeCustomPreset = (id: string) => {
+    const next = customPresets.filter(p => p.id !== id)
+    setCustomPresets(next)
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(next))
+  }
+
   return (
     <div className="flex flex-col h-full space-y-2.5 sm:space-y-3">
       {/* Title (Desktop inline only; mobile/tablet drawer renders its own header) */}
@@ -32,9 +78,9 @@ export function ParamsPanel({
         </div>
       </div>
 
-      {/* Quick Presets */}
+      {/* Quick Sampling Presets */}
       <div className="space-y-1 select-none shrink-0">
-        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Presets</Label>
+        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Sampling</Label>
         <div className="grid grid-cols-3 gap-1.5">
           <button
             type="button"
@@ -81,14 +127,54 @@ export function ParamsPanel({
         </div>
       </div>
 
-      {/* System Prompt Instructions */}
-      <div className="space-y-1 shrink-0">
-        <Label className="text-xs font-semibold text-slate-600">System Instructions</Label>
+      {/* System Prompt Presets & Instructions */}
+      <div className="space-y-1.5 shrink-0">
+        <div className="flex items-center justify-between">
+          <Label className="text-xs font-semibold text-slate-600">System Instructions</Label>
+          {systemPrompt.trim() && (
+            <button
+              type="button"
+              onClick={saveCurrentPreset}
+              className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+              title="Save current system prompt as reusable preset"
+            >
+              <BookmarkPlus className="size-3" />
+              Save
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {allPresets.map(preset => (
+            <span key={preset.id} className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50/80 text-[10px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setSystemPrompt(preset.prompt)}
+                className={`px-1.5 py-0.5 cursor-pointer rounded-md transition-colors ${
+                  systemPrompt.trim() === preset.prompt
+                    ? 'text-indigo-700 bg-indigo-50'
+                    : 'text-slate-600 hover:text-indigo-600'
+                }`}
+              >
+                {preset.name}
+              </button>
+              {preset.custom && (
+                <button
+                  type="button"
+                  onClick={() => removeCustomPreset(preset.id)}
+                  aria-label={`Remove ${preset.name}`}
+                  className="pr-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                >
+                  <X className="size-2.5" />
+                </button>
+              )}
+            </span>
+          ))}
+        </div>
         <textarea
           value={systemPrompt}
           onChange={(e) => setSystemPrompt(e.target.value)}
           placeholder="You are a helpful coding assistant…"
-          rows={2}
+          rows={3}
           className="w-full bg-white/80 border border-slate-200 px-2.5 py-1.5 rounded-xl text-xs text-slate-700 focus:border-indigo-500 focus:ring-3 focus:ring-indigo-500/10 outline-none shadow-xs transition-all leading-normal resize-none"
         />
       </div>

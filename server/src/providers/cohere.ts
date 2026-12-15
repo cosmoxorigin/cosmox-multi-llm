@@ -23,9 +23,8 @@ export class CohereProvider extends BaseProvider {
       messages: flattenMessageContent(messages),
       temperature: options?.temperature,
       max_tokens: options?.max_tokens,
-      top_p: options?.top_p,
-      tools: options?.tools,
-      tool_choice: options?.tool_choice,
+      ...(options?.top_p !== undefined && options.top_p < 1 ? { top_p: options.top_p } : {}),
+      ...(options?.tools?.length ? { tools: options.tools, tool_choice: options?.tool_choice } : {}),
     };
 
     const res = await this.fetchWithTimeout(`${API_BASE}/chat/completions`, {
@@ -38,8 +37,8 @@ export class CohereProvider extends BaseProvider {
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(`Cohere API error ${res.status}: ${(err as any).error?.message ?? res.statusText}`);
+      const detail = await this.readErrorDetail(res);
+      throw new Error(`Cohere API error ${res.status}: ${detail}`);
     }
 
     const data = await res.json() as ChatCompletionResponse;
@@ -58,9 +57,8 @@ export class CohereProvider extends BaseProvider {
       messages: flattenMessageContent(messages),
       temperature: options?.temperature,
       max_tokens: options?.max_tokens,
-      top_p: options?.top_p,
-      tools: options?.tools,
-      tool_choice: options?.tool_choice,
+      ...(options?.top_p !== undefined && options.top_p < 1 ? { top_p: options.top_p } : {}),
+      ...(options?.tools?.length ? { tools: options.tools, tool_choice: options?.tool_choice } : {}),
       stream: true,
     };
 
@@ -74,8 +72,8 @@ export class CohereProvider extends BaseProvider {
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(`Cohere API error ${res.status}: ${(err as any).error?.message ?? res.statusText}`);
+      const detail = await this.readErrorDetail(res);
+      throw new Error(`Cohere API error ${res.status}: ${detail}`);
     }
 
     const reader = res.body?.getReader();
@@ -104,11 +102,20 @@ export class CohereProvider extends BaseProvider {
         }
       }
     }
+
+    if (buffer.trim().startsWith('data: ')) {
+      const data = buffer.trim().slice(6);
+      if (data && data !== '[DONE]') {
+        try {
+          yield JSON.parse(data) as ChatCompletionChunk;
+        } catch {
+          // Skip trailing malformed chunk
+        }
+      }
+    }
   }
 
   async validateKey(apiKey: string): Promise<boolean> {
-    // Transport errors propagate — health.ts marks status='error' without
-    // counting toward auto-disable. Only confirmed 401/403 disables a key.
     const res = await this.fetchWithTimeout(`${API_BASE}/models`, {
       method: 'GET',
       headers: { 'Authorization': `Bearer ${apiKey}` },

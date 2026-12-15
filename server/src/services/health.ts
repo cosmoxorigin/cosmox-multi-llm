@@ -1,6 +1,7 @@
 import { getDb } from '../db/index.js';
 import { getProvider } from '../providers/index.js';
 import { decrypt } from '../lib/crypto.js';
+import { emitWebhookEvent } from './webhooks.js';
 import type { Platform, KeyStatus } from '@cosmox-multi-llm/shared/types.js';
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
@@ -31,6 +32,13 @@ export async function checkKeyHealth(keyId: number): Promise<KeyStatus> {
     } else {
       const count = (failureCount.get(keyId) ?? 0) + 1;
       failureCount.set(keyId, count);
+
+      if (row.status !== 'invalid') {
+        emitWebhookEvent('key_invalid', `${row.platform} key #${keyId} failed validation (401/403).`, {
+          keyId,
+          platform: row.platform,
+        });
+      }
 
       if (count >= CONSECUTIVE_FAILURES_TO_DISABLE) {
         db.prepare('UPDATE api_keys SET enabled = 0 WHERE id = ?').run(keyId);

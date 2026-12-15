@@ -251,9 +251,9 @@ analyticsRouter.get('/errors', (req: Request, res: Response) => {
 analyticsRouter.get('/requests', (_req: Request, res: Response) => {
   const db = getDb();
   const rows = db.prepare(`
-    SELECT id, platform, model_id, status, error, latency_ms, input_tokens, output_tokens, created_at
+    SELECT id, platform, model_id, status, error, latency_ms, input_tokens, output_tokens, request_id, key_id, attempt, created_at
     FROM requests
-    ORDER BY created_at DESC
+    ORDER BY created_at DESC, id DESC
     LIMIT 100
   `).all() as any[];
 
@@ -266,6 +266,9 @@ analyticsRouter.get('/requests', (_req: Request, res: Response) => {
     latencyMs: r.latency_ms,
     inputTokens: r.input_tokens ?? 0,
     outputTokens: r.output_tokens ?? 0,
+    requestId: r.request_id ?? null,
+    keyId: r.key_id ?? null,
+    attempt: r.attempt ?? 0,
     createdAt: r.created_at,
   })));
 });

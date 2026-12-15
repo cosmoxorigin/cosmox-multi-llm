@@ -10,7 +10,7 @@ import { prepareMessagesForModel } from '../lib/content.js';
 /**
  * Generic provider for platforms that use an OpenAI-compatible API.
  * Covers: Groq, Cerebras, SambaNova, NVIDIA NIM, Mistral, OpenRouter,
- * GitHub Models, Fireworks AI.
+ * GitHub Models, Fireworks AI, Ollama Cloud, Kilo, Pollinations, LLM7, OVH.
  */
 export class OpenAICompatProvider extends BaseProvider {
   readonly platform: Platform;
@@ -20,8 +20,7 @@ export class OpenAICompatProvider extends BaseProvider {
   private readonly validateUrl?: string;
   private readonly customCatalogUrl?: string;
   private readonly allowAnonymous: boolean;
-  /** Per-provider HTTP timeout override. Cloud APIs finish in ~15s; locally-hosted
-   * inference (llama.cpp / vLLM on CPU) can take 30-120s for long prompts. Default 15000. */
+  /** Per-provider HTTP timeout override. Default raised to 45000ms so slow reasoning/MoE models do not abort prematurely. */
   private readonly timeoutMs: number;
 
   override get catalogUrl() { return this.customCatalogUrl ?? (this.baseUrl + '/models'); }
@@ -44,7 +43,7 @@ export class OpenAICompatProvider extends BaseProvider {
     this.validateUrl = opts.validateUrl;
     this.customCatalogUrl = opts.catalogUrl;
     this.allowAnonymous = opts.allowAnonymous ?? false;
-    this.timeoutMs = opts.timeoutMs ?? 15000;
+    this.timeoutMs = opts.timeoutMs ?? 45000;
   }
 
   private authHeaders(apiKey: string): Record<string, string> {
@@ -54,34 +53,44 @@ export class OpenAICompatProvider extends BaseProvider {
     return { 'Authorization': `Bearer ${apiKey}`, ...this.extraHeaders };
   }
 
+  private buildRequestBody(messages: ChatMessage[], modelId: string, options: CompletionOptions | undefined, stream: boolean) {
+    const formattedMessages = prepareMessagesForModel(messages, modelId);
+    const hasTools = Array.isArray(options?.tools) && options.tools.length > 0;
+    const body: Record<string, unknown> = {
+      model: modelId,
+      messages: formattedMessages,
+    };
+    if (options?.temperature !== undefined) body.temperature = options.temperature;
+    if (options?.max_tokens !== undefined) body.max_tokens = options.max_tokens;
+    // Many NIM / Moonshot / reasoning endpoints validate strict `0 < top_p < 1` or reject default `top_p: 1`.
+    if (options?.top_p !== undefined && options.top_p < 1) body.top_p = options.top_p;
+    if (hasTools) {
+      body.tools = options!.tools;
+      if (options?.tool_choice !== undefined) body.tool_choice = options.tool_choice;
+      if (options?.parallel_tool_calls !== undefined) body.parallel_tool_calls = options.parallel_tool_calls;
+    }
+    if (stream) body.stream = true;
+    return body;
+  }
+
   async chatCompletion(
     apiKey: string,
     messages: ChatMessage[],
     modelId: string,
     options?: CompletionOptions,
   ): Promise<ChatCompletionResponse> {
-    const formattedMessages = prepareMessagesForModel(messages, modelId);
     const res = await this.fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         ...this.authHeaders(apiKey),
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        model: modelId,
-        messages: formattedMessages,
-        temperature: options?.temperature,
-        max_tokens: options?.max_tokens,
-        top_p: options?.top_p,
-        tools: options?.tools,
-        tool_choice: options?.tool_choice,
-        parallel_tool_calls: options?.parallel_tool_calls,
-      }),
+      body: JSON.stringify(this.buildRequestBody(messages, modelId, options, false)),
     }, this.timeoutMs);
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(`${this.name} API error ${res.status}: ${(err as any).error?.message ?? res.statusText}`);
+      const detail = await this.readErrorDetail(res);
+      throw new Error(`${this.name} API error ${res.status}: ${detail}`);
     }
 
     const data = await res.json() as ChatCompletionResponse;
@@ -96,29 +105,18 @@ export class OpenAICompatProvider extends BaseProvider {
     modelId: string,
     options?: CompletionOptions,
   ): AsyncGenerator<ChatCompletionChunk> {
-    const formattedMessages = prepareMessagesForModel(messages, modelId);
     const res = await this.fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         ...this.authHeaders(apiKey),
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        model: modelId,
-        messages: formattedMessages,
-        temperature: options?.temperature,
-        max_tokens: options?.max_tokens,
-        top_p: options?.top_p,
-        tools: options?.tools,
-        tool_choice: options?.tool_choice,
-        parallel_tool_calls: options?.parallel_tool_calls,
-        stream: true,
-      }),
+      body: JSON.stringify(this.buildRequestBody(messages, modelId, options, true)),
     }, this.timeoutMs);
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(`${this.name} API error ${res.status}: ${(err as any).error?.message ?? res.statusText}`);
+      const detail = await this.readErrorDetail(res);
+      throw new Error(`${this.name} API error ${res.status}: ${detail}`);
     }
 
     const reader = res.body?.getReader();
@@ -126,6 +124,44 @@ export class OpenAICompatProvider extends BaseProvider {
 
     const decoder = new TextDecoder();
     let buffer = '';
+    let emittedContentChars = 0;
+    let sawToolCalls = false;
+    let accumulatedReasoning = '';
+
+    const processLine = (line: string): { done: boolean; chunk?: ChatCompletionChunk } => {
+      const trimmed = line.trim();
+      if (!trimmed || !trimmed.startsWith('data: ')) return { done: false };
+      const raw = trimmed.slice(6);
+      if (raw === '[DONE]') return { done: true };
+      try {
+        const chunk = JSON.parse(raw) as ChatCompletionChunk;
+        for (const choice of chunk.choices ?? []) {
+          const delta = choice.delta as Record<string, unknown> | undefined;
+          if (!delta) continue;
+          if (Array.isArray(delta.content)) {
+            delta.content = delta.content
+              .map((seg: any) => (typeof seg === 'string' ? seg : (seg?.text ?? '')))
+              .join('');
+          }
+          if (typeof delta.content === 'string' && delta.content.length > 0) {
+            emittedContentChars += delta.content.length;
+          }
+          if (Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0) {
+            sawToolCalls = true;
+          }
+          const r = typeof delta.reasoning_content === 'string'
+            ? delta.reasoning_content
+            : (typeof delta.reasoning === 'string' ? delta.reasoning : '');
+          if (r) {
+            delta.reasoning_content = r;
+            accumulatedReasoning += r;
+          }
+        }
+        return { done: false, chunk };
+      } catch {
+        return { done: false };
+      }
+    };
 
     while (true) {
       const { done, value } = await reader.read();
@@ -136,23 +172,40 @@ export class OpenAICompatProvider extends BaseProvider {
       buffer = lines.pop() ?? '';
 
       for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || !trimmed.startsWith('data: ')) continue;
-        const data = trimmed.slice(6);
-        if (data === '[DONE]') return;
-        try {
-          yield JSON.parse(data) as ChatCompletionChunk;
-        } catch {
-          // Skip malformed chunks
+        const parsed = processLine(line);
+        if (parsed.done) {
+          if (emittedContentChars === 0 && !sawToolCalls && accumulatedReasoning.length > 0) {
+            yield {
+              id: this.makeId(),
+              object: 'chat.completion.chunk',
+              created: Math.floor(Date.now() / 1000),
+              model: modelId,
+              choices: [{ index: 0, delta: { content: accumulatedReasoning }, finish_reason: null }],
+            };
+          }
+          return;
         }
+        if (parsed.chunk) yield parsed.chunk;
       }
+    }
+
+    if (buffer.trim()) {
+      const parsed = processLine(buffer);
+      if (parsed.chunk) yield parsed.chunk;
+    }
+
+    if (emittedContentChars === 0 && !sawToolCalls && accumulatedReasoning.length > 0) {
+      yield {
+        id: this.makeId(),
+        object: 'chat.completion.chunk',
+        created: Math.floor(Date.now() / 1000),
+        model: modelId,
+        choices: [{ index: 0, delta: { content: accumulatedReasoning }, finish_reason: 'stop' }],
+      };
     }
   }
 
   async validateKey(apiKey: string): Promise<boolean> {
-    // Note: transport errors (DNS / timeout / TLS) propagate to the caller.
-    // health.ts catches them and marks status='error' WITHOUT incrementing
-    // the consecutive-failure counter — only confirmed 401/403 disables a key.
     const url = this.validateUrl ?? `${this.baseUrl}/models`;
     const res = await this.fetchWithTimeout(url, {
       method: 'GET',
@@ -162,15 +215,6 @@ export class OpenAICompatProvider extends BaseProvider {
   }
 }
 
-/**
- * Some providers (Z.ai glm-4.5-flash, Cloudflare DeepSeek-R1-distill, others)
- * return reasoning models' actual answer in `message.reasoning_content` with
- * `message.content === ""`. Fold reasoning_content into content so OpenAI-
- * compatible clients see a non-empty assistant message.
- *
- * Other providers (Mistral magistral-medium) return `message.content` as an
- * array of text segments instead of a string. Flatten to string.
- */
 function normalizeChoices(data: ChatCompletionResponse): void {
   for (const choice of data.choices ?? []) {
     const msg = choice.message as ChatMessage & {
@@ -178,17 +222,11 @@ function normalizeChoices(data: ChatCompletionResponse): void {
       reasoning?: string;
       content: unknown;
     };
-    // Flatten array content (Mistral magistral) → join text segments.
     if (Array.isArray(msg.content)) {
       msg.content = (msg.content as Array<{ text?: string; type?: string }>)
         .map(seg => (typeof seg === 'string' ? seg : (seg.text ?? '')))
         .join('');
     }
-    // Fold reasoning into content if content is empty AND there are no
-    // tool_calls. With tool_calls present, content=null is the correct OpenAI
-    // shape; folding reasoning would confuse clients that branch on content.
-    // Field naming varies by provider: Z.ai uses `reasoning_content`, Ollama
-    // uses `reasoning`. Prefer `reasoning_content` when both are set.
     const hasToolCalls = Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0;
     if (!hasToolCalls && (msg.content === '' || msg.content == null)) {
       const fold = (typeof msg.reasoning_content === 'string' && msg.reasoning_content.length > 0)

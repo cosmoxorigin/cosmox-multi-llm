@@ -281,7 +281,7 @@ export class GoogleProvider extends BaseProvider {
       generationConfig: {
         temperature: options?.temperature,
         maxOutputTokens: options?.max_tokens,
-        topP: options?.top_p,
+        ...(options?.top_p !== undefined && options.top_p < 1 ? { topP: options.top_p } : {}),
       },
       tools: toGeminiTools(options?.tools),
       toolConfig: toGeminiToolConfig(options?.tool_choice),
@@ -296,8 +296,8 @@ export class GoogleProvider extends BaseProvider {
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(`Google API error ${res.status}: ${(err as any).error?.message ?? res.statusText}`);
+      const detail = await this.readErrorDetail(res);
+      throw new Error(`Google API error ${res.status}: ${detail}`);
     }
 
     const data = await res.json() as GeminiResponse;
@@ -344,7 +344,7 @@ export class GoogleProvider extends BaseProvider {
       generationConfig: {
         temperature: options?.temperature,
         maxOutputTokens: options?.max_tokens,
-        topP: options?.top_p,
+        ...(options?.top_p !== undefined && options.top_p < 1 ? { topP: options.top_p } : {}),
       },
       tools: toGeminiTools(options?.tools),
       toolConfig: toGeminiToolConfig(options?.tool_choice),
@@ -359,8 +359,8 @@ export class GoogleProvider extends BaseProvider {
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(`Google API error ${res.status}: ${(err as any).error?.message ?? res.statusText}`);
+      const detail = await this.readErrorDetail(res);
+      throw new Error(`Google API error ${res.status}: ${detail}`);
     }
 
     const reader = res.body?.getReader();

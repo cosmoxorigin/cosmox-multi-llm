@@ -11,6 +11,9 @@ import { fallbackRouter } from './routes/fallback.js';
 import { analyticsRouter } from './routes/analytics.js';
 import { healthRouter } from './routes/health.js';
 import { settingsRouter } from './routes/settings.js';
+import { customProvidersRouter } from './routes/customProviders.js';
+import { anthropicRouter } from './routes/anthropic.js';
+import { embeddingsRouter } from './routes/embeddings.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -45,8 +48,9 @@ export function createApp() {
     origin(origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) {
       callback(null, !origin || allowedCorsOrigins.has(origin));
     },
+    exposedHeaders: ['X-Routed-Via', 'X-Request-Id', 'X-Cache', 'X-Fallback-Attempts'],
   }));
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '10mb' }));
 
   // API routes
   app.use('/api', (req, res, next) => {
@@ -66,9 +70,12 @@ export function createApp() {
   app.use('/api/analytics', analyticsRouter);
   app.use('/api/health', healthRouter);
   app.use('/api/settings', settingsRouter);
+  app.use('/api/custom-providers', customProvidersRouter);
 
-  // OpenAI-compatible proxy
+  // OpenAI & Anthropic compatible proxy
   app.use('/v1', proxyRouter);
+  app.use('/v1', anthropicRouter);
+  app.use('/v1', embeddingsRouter);
 
   // Health check
   app.get('/api/ping', (_req, res) => {

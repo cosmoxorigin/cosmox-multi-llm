@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useLocation, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { PanelLeftOpen, Copy, Check, ShieldCheck } from 'lucide-react'
+import { PanelLeftOpen, Copy, Check, ShieldCheck, Sun, Moon } from 'lucide-react'
 import { Sidebar } from './sidebar'
 import { MobileNav } from './mobile-nav'
 import { useChatHistory } from '@/lib/chat-history-context'
 import { apiFetch } from '@/lib/api'
 import { getGatewayBaseUrl } from '@/lib/platforms'
+import { useTheme } from '@/lib/theme'
 
 const ROUTE_NAMES: Record<string, string> = {
   '/playground': 'Chat',
@@ -16,10 +17,12 @@ const ROUTE_NAMES: Record<string, string> = {
   '/studio': 'Studio',
   '/docs': 'Documentation',
   '/logs': 'Request logs',
+  '/settings': 'Gateway settings',
 }
 
 export function PageLayout({ children }: { children: React.ReactNode }) {
   const { sidebarCollapsed, toggleSidebar } = useChatHistory()
+  const { theme, toggle: toggleTheme } = useTheme()
   const location = useLocation()
   const [copiedEndpoint, setCopiedEndpoint] = useState(false)
 
@@ -123,6 +126,16 @@ export function PageLayout({ children }: { children: React.ReactNode }) {
                 {configuredProviders} provider{configuredProviders === 1 ? '' : 's'} configured
               </span>
             </Link>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="p-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-600 hover:text-slate-900 shadow-xs transition-all cursor-pointer"
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? <Sun className="size-3.5 text-amber-400" /> : <Moon className="size-3.5" />}
+            </button>
           </div>
         </header>}
 

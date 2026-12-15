@@ -49,16 +49,18 @@ export class CloudflareProvider extends BaseProvider {
         messages: this.normalizeMessages(messages),
         temperature: options?.temperature,
         max_tokens: options?.max_tokens,
-        top_p: options?.top_p,
-        tools: options?.tools,
-        tool_choice: options?.tool_choice,
-        parallel_tool_calls: options?.parallel_tool_calls,
+        ...(options?.top_p !== undefined && options.top_p < 1 ? { top_p: options.top_p } : {}),
+        ...(options?.tools?.length ? {
+          tools: options.tools,
+          tool_choice: options?.tool_choice,
+          parallel_tool_calls: options?.parallel_tool_calls,
+        } : {}),
       }),
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(`Cloudflare API error ${res.status}: ${(err as any).error?.message ?? (err as any).errors?.[0]?.message ?? res.statusText}`);
+      const detail = await this.readErrorDetail(res);
+      throw new Error(`Cloudflare API error ${res.status}: ${detail}`);
     }
 
     const data = await res.json() as ChatCompletionResponse;
@@ -86,17 +88,19 @@ export class CloudflareProvider extends BaseProvider {
         messages: this.normalizeMessages(messages),
         temperature: options?.temperature,
         max_tokens: options?.max_tokens,
-        top_p: options?.top_p,
-        tools: options?.tools,
-        tool_choice: options?.tool_choice,
-        parallel_tool_calls: options?.parallel_tool_calls,
+        ...(options?.top_p !== undefined && options.top_p < 1 ? { top_p: options.top_p } : {}),
+        ...(options?.tools?.length ? {
+          tools: options.tools,
+          tool_choice: options?.tool_choice,
+          parallel_tool_calls: options?.parallel_tool_calls,
+        } : {}),
         stream: true,
       }),
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(`Cloudflare API error ${res.status}: ${(err as any).error?.message ?? (err as any).errors?.[0]?.message ?? res.statusText}`);
+      const detail = await this.readErrorDetail(res);
+      throw new Error(`Cloudflare API error ${res.status}: ${detail}`);
     }
 
     const reader = res.body?.getReader();

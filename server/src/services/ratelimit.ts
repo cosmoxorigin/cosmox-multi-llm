@@ -1,4 +1,4 @@
-// In-memory sliding window rate limit tracker
+import { getDb, hasDb } from '../db/index.js';
 
 interface Window {
   timestamps: number[];
@@ -26,6 +26,65 @@ function pruneTimestamps(timestamps: number[], windowMs: number, now: number): n
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 
+function dailyKey(platform: string, modelId: string, keyId: number): string {
+  return `${platform}:${modelId}:${keyId}:daily`;
+}
+
+function readDailyFromDb(key: string, now: number): { reqCount: number; tokenCount: number } | null {
+  if (!hasDb()) return null;
+  try {
+    const row = getDb()
+      .prepare('SELECT window_start, req_count, token_count FROM rate_limit_counters WHERE counter_key = ?')
+      .get(key) as { window_start: number; req_count: number; token_count: number } | undefined;
+    if (!row || row.window_start <= now - DAY) return { reqCount: 0, tokenCount: 0 };
+    return { reqCount: row.req_count, tokenCount: row.token_count };
+  } catch {
+    return null;
+  }
+}
+
+function addDailyRequestToDb(key: string, now: number): void {
+  if (!hasDb()) return;
+  try {
+    const db = getDb();
+    const row = db
+      .prepare('SELECT window_start, req_count FROM rate_limit_counters WHERE counter_key = ?')
+      .get(key) as { window_start: number; req_count: number } | undefined;
+    if (!row || row.window_start <= now - DAY) {
+      db.prepare(`
+        INSERT INTO rate_limit_counters (counter_key, window_start, req_count, token_count)
+        VALUES (?, ?, 1, 0)
+        ON CONFLICT(counter_key) DO UPDATE SET window_start = excluded.window_start, req_count = 1, token_count = 0
+      `).run(key, now);
+    } else {
+      db.prepare('UPDATE rate_limit_counters SET req_count = req_count + 1 WHERE counter_key = ?').run(key);
+    }
+  } catch {
+    // Non-fatal if DB table unavailable
+  }
+}
+
+function addDailyTokensToDb(key: string, tokens: number, now: number): void {
+  if (!hasDb() || tokens <= 0) return;
+  try {
+    const db = getDb();
+    const row = db
+      .prepare('SELECT window_start FROM rate_limit_counters WHERE counter_key = ?')
+      .get(key) as { window_start: number } | undefined;
+    if (!row || row.window_start <= now - DAY) {
+      db.prepare(`
+        INSERT INTO rate_limit_counters (counter_key, window_start, req_count, token_count)
+        VALUES (?, ?, 0, ?)
+        ON CONFLICT(counter_key) DO UPDATE SET window_start = excluded.window_start, req_count = 0, token_count = excluded.token_count
+      `).run(key, now, tokens);
+    } else {
+      db.prepare('UPDATE rate_limit_counters SET token_count = token_count + ? WHERE counter_key = ?').run(tokens, key);
+    }
+  } catch {
+    // Non-fatal if DB table unavailable
+  }
+}
+
 export function canMakeRequest(
   platform: string,
   modelId: string,
@@ -42,10 +101,15 @@ export function canMakeRequest(
   }
 
   if (limits.rpd !== null) {
-    const key = `${platform}:${modelId}:${keyId}:rpd`;
-    const w = getWindow(key);
-    w.timestamps = pruneTimestamps(w.timestamps, DAY, now);
-    if (w.timestamps.length >= limits.rpd) return false;
+    const dbDaily = readDailyFromDb(dailyKey(platform, modelId, keyId), now);
+    if (dbDaily) {
+      if (dbDaily.reqCount >= limits.rpd) return false;
+    } else {
+      const key = `${platform}:${modelId}:${keyId}:rpd`;
+      const w = getWindow(key);
+      w.timestamps = pruneTimestamps(w.timestamps, DAY, now);
+      if (w.timestamps.length >= limits.rpd) return false;
+    }
   }
 
   return true;
@@ -69,11 +133,16 @@ export function canUseTokens(
   }
 
   if (limits.tpd !== null) {
-    const key = `${platform}:${modelId}:${keyId}:tpd`;
-    const w = getWindow(key);
-    w.tokenTimestamps = w.tokenTimestamps.filter(t => t.ts > now - DAY);
-    const used = w.tokenTimestamps.reduce((sum, t) => sum + t.tokens, 0);
-    if (used + estimatedTokens > limits.tpd) return false;
+    const dbDaily = readDailyFromDb(dailyKey(platform, modelId, keyId), now);
+    if (dbDaily) {
+      if (dbDaily.tokenCount + estimatedTokens > limits.tpd) return false;
+    } else {
+      const key = `${platform}:${modelId}:${keyId}:tpd`;
+      const w = getWindow(key);
+      w.tokenTimestamps = w.tokenTimestamps.filter(t => t.ts > now - DAY);
+      const used = w.tokenTimestamps.reduce((sum, t) => sum + t.tokens, 0);
+      if (used + estimatedTokens > limits.tpd) return false;
+    }
   }
 
   return true;
@@ -87,6 +156,8 @@ export function recordRequest(platform: string, modelId: string, keyId: number) 
 
   const rpdKey = `${platform}:${modelId}:${keyId}:rpd`;
   getWindow(rpdKey).timestamps.push(now);
+
+  addDailyRequestToDb(dailyKey(platform, modelId, keyId), now);
 }
 
 export function recordTokens(
@@ -102,6 +173,8 @@ export function recordTokens(
 
   const tpdKey = `${platform}:${modelId}:${keyId}:tpd`;
   getWindow(tpdKey).tokenTimestamps.push({ ts: now, tokens });
+
+  addDailyTokensToDb(dailyKey(platform, modelId, keyId), tokens, now);
 }
 
 // Cooldown: when a provider returns 429, block that model+key for a period
@@ -145,11 +218,19 @@ export function getRateLimitStatus(
   const tpmW = getWindow(`${platform}:${modelId}:${keyId}:tpm`);
   tpmW.tokenTimestamps = tpmW.tokenTimestamps.filter(t => t.ts > now - MINUTE);
   const tpmUsed = tpmW.tokenTimestamps.reduce((sum, t) => sum + t.tokens, 0);
-  const daily = getWindow(platform + ':' + modelId + ':' + keyId + ':tpd').tokenTimestamps.filter(t => t.ts > now - DAY);
+
+  const dailyMem = getWindow(platform + ':' + modelId + ':' + keyId + ':tpd').tokenTimestamps.filter(t => t.ts > now - DAY);
+  const dbDaily = readDailyFromDb(dailyKey(platform, modelId, keyId), now);
+
   return {
-    tpd: { used: daily.reduce((sum,t)=>sum+t.tokens,0), limit: limits.tpd },
+    tpd: { used: dbDaily ? dbDaily.tokenCount : dailyMem.reduce((sum, t) => sum + t.tokens, 0), limit: limits.tpd },
     rpm: { used: rpmW.timestamps.length, limit: limits.rpm },
-    rpd: { used: rpdW.timestamps.length, limit: limits.rpd },
+    rpd: { used: dbDaily ? dbDaily.reqCount : rpdW.timestamps.length, limit: limits.rpd },
     tpm: { used: tpmUsed, limit: limits.tpm },
   };
+}
+
+export function resetAllRateLimits(): void {
+  windows.clear();
+  cooldowns.clear();
 }

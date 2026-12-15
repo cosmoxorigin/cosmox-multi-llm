@@ -39,6 +39,43 @@ export interface Model {
   monthlyTokenBudget: string;
   contextWindow: number | null;
   enabled: boolean;
+  supportsTools?: boolean;
+  supportsVision?: boolean;
+  supportsReasoning?: boolean;
+}
+
+export interface GatewayKey {
+  id: number;
+  name: string;
+  maskedKey: string;
+  apiKey?: string;
+  rpmLimit: number | null;
+  rpdLimit: number | null;
+  enabled: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface CustomProvider {
+  id: number;
+  name: string;
+  kind: 'local' | 'custom';
+  baseUrl: string;
+  modelId: string;
+  hasKey: boolean;
+  enabled: boolean;
+  priority: number;
+  supportsTools: boolean;
+  supportsVision: boolean;
+  createdAt: string;
+}
+
+export interface GatewayPreferences {
+  cacheEnabled: boolean;
+  cacheTtlSeconds: number;
+  cacheEntries: number;
+  webhookUrl: string;
+  webhookEvents: string[];
 }
 
 export type KeyStatus = 'healthy' | 'rate_limited' | 'invalid' | 'error' | 'unknown';
@@ -207,13 +244,16 @@ export interface TimelinePoint {
 
 export interface RequestLog {
   id: number;
-  platform: Platform;
+  platform: Platform | string;
   modelId: string;
   status: 'success' | 'error';
   inputTokens: number;
   outputTokens: number;
   latencyMs: number;
   error: string | null;
+  requestId?: string | null;
+  keyId?: number | null;
+  attempt?: number;
   createdAt: string;
 }
 

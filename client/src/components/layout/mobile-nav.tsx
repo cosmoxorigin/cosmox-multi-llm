@@ -19,10 +19,14 @@ import {
   Copy,
   Check,
   Database,
+  Settings,
+  Sun,
+  Moon,
   type LucideIcon,
 } from 'lucide-react'
 import { useChatHistory } from '@/lib/chat-history-context'
 import { groupThreadsByDate } from '@/lib/chat-utils'
+import { useTheme } from '@/lib/theme'
 
 interface MobileNavProps {
   currentTitle: string
@@ -39,6 +43,7 @@ export function MobileNav({
 }: MobileNavProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const { theme, toggle: toggleTheme } = useTheme()
   const location = useLocation()
 
   const {
@@ -86,6 +91,15 @@ export function MobileNav({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-all cursor-pointer"
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? <Sun className="size-4 text-amber-400" /> : <Moon className="size-4" />}
+          </button>
           <Link
             to="/keys"
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 border border-indigo-500/15 text-indigo-700 text-[10px] font-bold"
@@ -232,6 +246,9 @@ export function MobileNav({
             </MobileNavItem>
             <MobileNavItem to="/logs" icon={Activity} onClick={() => setIsOpen(false)}>
               Request logs
+            </MobileNavItem>
+          <MobileNavItem to="/settings" icon={Settings} onClick={() => setIsOpen(false)}>
+              Gateway settings
             </MobileNavItem>
           <MobileNavItem to="/docs" icon={BookOpen} onClick={() => setIsOpen(false)}>
               Documentation

@@ -1,7 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Switch } from '@/components/ui/switch'
-import { GripVertical, Brain, Zap, ShieldAlert, Cpu } from 'lucide-react'
+import { GripVertical, Brain, Zap, ShieldAlert, Cpu, Wrench, Eye, Sparkles } from 'lucide-react'
 import { getPlatformMeta } from '@/lib/platforms'
 
 interface FallbackEntry {
@@ -21,6 +21,9 @@ interface FallbackEntry {
   rpdLimit: number | null
   monthlyTokenBudget: string
   keyCount: number
+  supportsTools?: boolean
+  supportsVision?: boolean
+  supportsReasoning?: boolean
 }
 
 interface SortableModelRowProps {
@@ -116,6 +119,24 @@ export function SortableModelRow({ entry, rank, dragDisabled = false, onToggle }
           <span className="bg-slate-50 border border-slate-200/70 px-1.5 py-0.5 rounded-md text-slate-500 font-mono font-medium">
             {entry.monthlyTokenBudget} tok/mo
           </span>
+          {entry.supportsTools !== false && (
+            <span className="flex items-center gap-1 bg-sky-50 border border-sky-500/15 px-1.5 py-0.5 rounded-md text-sky-700 font-semibold">
+              <Wrench className="size-2.5" />
+              <span>Tools</span>
+            </span>
+          )}
+          {entry.supportsVision && (
+            <span className="flex items-center gap-1 bg-teal-50 border border-teal-500/15 px-1.5 py-0.5 rounded-md text-teal-700 font-semibold">
+              <Eye className="size-2.5" />
+              <span>Vision</span>
+            </span>
+          )}
+          {entry.supportsReasoning && (
+            <span className="flex items-center gap-1 bg-amber-50 border border-amber-500/20 px-1.5 py-0.5 rounded-md text-amber-700 font-semibold">
+              <Sparkles className="size-2.5" />
+              <span>Reasoning</span>
+            </span>
+          )}
         </div>
       </div>
 

@@ -250,7 +250,11 @@ const PLATFORM_MAP = new Map<string, PlatformMeta>(
 )
 
 export function getPlatformMeta(platform: string): PlatformMeta {
-  return PLATFORM_MAP.get(platform.toLowerCase()) ?? FALLBACK_META
+  return PLATFORM_MAP.get(platform.toLowerCase()) ?? ({
+    local: { value: 'ovh', label: 'Local Endpoint', hex: '#10B981', bg: 'bg-emerald-50/70', border: 'border-emerald-500/20', text: 'text-emerald-700', dot: 'bg-emerald-500', gradient: 'from-emerald-500 to-teal-500', icon: Server },
+    custom: { value: 'ovh', label: 'Custom Endpoint', hex: '#6366F1', bg: 'bg-indigo-50/70', border: 'border-indigo-500/15', text: 'text-indigo-700', dot: 'bg-indigo-500', gradient: 'from-indigo-500 to-purple-500', icon: Globe },
+    cache: { value: 'ovh', label: 'Response Cache', hex: '#0EA5E9', bg: 'bg-sky-50/70', border: 'border-sky-500/20', text: 'text-sky-700', dot: 'bg-sky-500', gradient: 'from-sky-500 to-cyan-500', icon: Database },
+  } as Record<string, PlatformMeta>)[platform.toLowerCase()] ?? FALLBACK_META
 }
 
 export function getGatewayBaseUrl(): string {

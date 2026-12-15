@@ -3,10 +3,11 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity, BarChart3, BookOpen, ChevronDown, Ellipsis, KeyRound, Layers,
-  MessageSquare, PanelLeftClose, Search, Shuffle, SquarePen, Trash2, X,
+  MessageSquare, Moon, PanelLeftClose, Search, Settings, Shuffle, SquarePen, Sun, Trash2, X,
 } from 'lucide-react'
 import { useChatHistory } from '@/lib/chat-history-context'
 import { apiFetch } from '@/lib/api'
+import { useTheme } from '@/lib/theme'
 import { UpdateIcon } from './update-icon'
 import { TokenUsage } from './token-usage'
 
@@ -16,11 +17,13 @@ const links = [
   ['/fallback', 'Model routing', Shuffle],
   ['/analytics', 'Usage', BarChart3],
   ['/logs', 'Request logs', Activity],
+  ['/settings', 'Gateway settings', Settings],
   ['/docs', 'Documentation', BookOpen],
 ] as const
 
 export function Sidebar() {
   const { threads, activeThreadId, sidebarCollapsed, toggleSidebar, selectThread, newChat, deleteThread } = useChatHistory()
+  const { theme, toggle: toggleTheme } = useTheme()
   const { pathname } = useLocation()
   const [search, setSearch] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
@@ -52,6 +55,9 @@ export function Sidebar() {
     <header>
       <img src={import.meta.env.BASE_URL+'orbit.svg'} width="29" alt=""/>
       <strong>Cosmox Multi LLM</strong>
+      <button aria-label={theme==='dark'?'Switch to light mode':'Switch to dark mode'} title={theme==='dark'?'Switch to light mode':'Switch to dark mode'} onClick={toggleTheme}>
+        {theme==='dark'?<Sun size={16}/>:<Moon size={16}/>}
+      </button>
       <button aria-label="Collapse Sidebar" title="Collapse sidebar" onClick={toggleSidebar}><PanelLeftClose size={18}/></button>
     </header>
     <section className="rail-scroll">

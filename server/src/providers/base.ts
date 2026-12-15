@@ -41,7 +41,7 @@ export abstract class BaseProvider {
   protected async fetchWithTimeout(
     url: string,
     init: RequestInit,
-    timeoutMs = 15000,
+    timeoutMs = 45000,
   ): Promise<Response> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -50,6 +50,29 @@ export abstract class BaseProvider {
     } finally {
       clearTimeout(timeout);
     }
+  }
+
+  protected async readErrorDetail(res: Response): Promise<string> {
+    let rawText = '';
+    let parsed: any = null;
+    try {
+      if (typeof res.text === 'function') {
+        rawText = await res.text();
+        try { parsed = JSON.parse(rawText); } catch { /* plain text response */ }
+      } else if (typeof res.json === 'function') {
+        parsed = await res.json();
+      }
+    } catch {
+      // Fall back to statusText
+    }
+    const msg =
+      parsed?.error?.message ||
+      parsed?.errors?.[0]?.message ||
+      parsed?.detail ||
+      parsed?.message ||
+      parsed?.title ||
+      rawText.trim().slice(0, 240);
+    return msg || res.statusText || 'Error';
   }
 
   protected makeId(): string {

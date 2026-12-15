@@ -10,6 +10,10 @@ const DB_PATH = path.resolve(__dirname, '../../data/cosmox.db');
 
 let db: Database.Database;
 
+export function hasDb(): boolean {
+  return Boolean(db && db.open);
+}
+
 export function getDb(): Database.Database {
   if (!db) {
     throw new Error('Database not initialized. Call initDb() first.');
@@ -58,9 +62,140 @@ export function initDb(dbPath?: string): Database.Database {
     })();
   }
   ensureUnifiedKey(db);
+  ensureSchemaV16(db);
 
   console.log(`Database initialized at ${resolvedPath}`);
   return db;
+}
+
+function hasColumn(db: Database.Database, table: string, column: string): boolean {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  return cols.some(c => c.name === column);
+}
+
+function ensureSchemaV16(db: Database.Database) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS rate_limit_counters (
+      counter_key TEXT PRIMARY KEY,
+      window_start INTEGER NOT NULL,
+      req_count INTEGER NOT NULL DEFAULT 0,
+      token_count INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS gateway_keys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      api_key TEXT NOT NULL UNIQUE,
+      rpm_limit INTEGER,
+      rpd_limit INTEGER,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      last_used_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS custom_providers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      base_url TEXT NOT NULL,
+      encrypted_key TEXT,
+      iv TEXT,
+      auth_tag TEXT,
+      model_id TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      priority INTEGER NOT NULL DEFAULT 1000,
+      supports_tools INTEGER NOT NULL DEFAULT 1,
+      supports_vision INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS response_cache (
+      cache_key TEXT PRIMARY KEY,
+      model TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      response_json TEXT NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_response_cache_expires ON response_cache(expires_at);
+  `);
+
+  const addedCapabilities = !hasColumn(db, 'models', 'supports_tools');
+  if (addedCapabilities) {
+    db.exec('ALTER TABLE models ADD COLUMN supports_tools INTEGER NOT NULL DEFAULT 1');
+  }
+  if (!hasColumn(db, 'models', 'supports_vision')) {
+    db.exec('ALTER TABLE models ADD COLUMN supports_vision INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!hasColumn(db, 'models', 'supports_reasoning')) {
+    db.exec('ALTER TABLE models ADD COLUMN supports_reasoning INTEGER NOT NULL DEFAULT 0');
+  }
+
+  if (!hasColumn(db, 'requests', 'request_id')) {
+    db.exec('ALTER TABLE requests ADD COLUMN request_id TEXT');
+  }
+  if (!hasColumn(db, 'requests', 'key_id')) {
+    db.exec('ALTER TABLE requests ADD COLUMN key_id INTEGER');
+  }
+  if (!hasColumn(db, 'requests', 'attempt')) {
+    db.exec('ALTER TABLE requests ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0');
+  }
+
+  // Backfill capability flags once when upgrading
+  if (addedCapabilities || !db.prepare("SELECT 1 FROM settings WHERE key='capabilities_v16_applied'").get()) {
+    db.transaction(() => {
+      db.prepare(`
+        UPDATE models SET supports_vision = 1
+         WHERE lower(model_id) LIKE '%gemini%'
+            OR lower(model_id) LIKE '%gemma-4%'
+            OR lower(model_id) LIKE '%gemma4%'
+            OR lower(model_id) LIKE '%gemma-3-12b%'
+            OR lower(model_id) LIKE '%gemma-3-4b%'
+            OR lower(model_id) LIKE '%llama-4%'
+            OR lower(model_id) LIKE '%vision%'
+            OR lower(model_id) LIKE '%-vl%'
+            OR lower(model_id) LIKE '%4.6v%'
+            OR lower(model_id) LIKE '%qwen3.8%'
+            OR lower(model_id) LIKE '%qwen-3.8%'
+            OR lower(model_id) LIKE '%omni%'
+      `).run();
+
+      db.prepare(`
+        UPDATE models SET supports_reasoning = 1
+         WHERE lower(model_id) LIKE '%r1%'
+            OR lower(model_id) LIKE '%think%'
+            OR lower(model_id) LIKE '%reason%'
+            OR lower(model_id) LIKE '%cogito%'
+            OR lower(model_id) LIKE '%magistral%'
+            OR lower(model_id) LIKE '%gpt-oss%'
+            OR lower(model_id) LIKE '%glm-4.7%'
+            OR lower(model_id) LIKE '%glm-5.3%'
+            OR lower(model_id) LIKE '%kimi-k3%'
+            OR lower(model_id) LIKE '%nemotron-3-ultra%'
+            OR lower(model_id) LIKE '%gemini-4%'
+            OR lower(model_id) LIKE '%gemini-3.%'
+      `).run();
+
+      db.prepare(`
+        UPDATE models SET supports_tools = 0
+         WHERE lower(model_id) LIKE '%translate%'
+            OR lower(model_id) LIKE '%summarise%'
+            OR lower(model_id) LIKE '%r1-distill%'
+            OR lower(model_id) LIKE '%hermes-3%'
+      `).run();
+
+      db.prepare("INSERT OR IGNORE INTO settings(key,value) VALUES('capabilities_v16_applied','1')").run();
+    })();
+  }
+
+  const defaults: Array<[string, string]> = [
+    ['cache_enabled', '0'],
+    ['cache_ttl_seconds', '3600'],
+    ['webhook_url', ''],
+    ['webhook_events', 'key_invalid,rate_limited,exhausted'],
+  ];
+  const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
+  for (const [k, v] of defaults) insertSetting.run(k, v);
 }
 
 function createTables(db: Database.Database) {

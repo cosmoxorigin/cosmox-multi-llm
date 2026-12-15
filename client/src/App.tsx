@@ -10,14 +10,14 @@ import PlaygroundPage from '@/pages/PlaygroundPage'
 import FallbackPage from '@/pages/FallbackPage'
 import AnalyticsPage from '@/pages/AnalyticsPage'
 import LogsPage from '@/pages/LogsPage'
+import SettingsPage from '@/pages/SettingsPage'
+import { applyTheme, getTheme } from '@/lib/theme'
 
 const queryClient = new QueryClient()
 
 function App() {
-  // Ensure we enforce the premium light-sky mode across document styles
   useEffect(() => {
-    document.documentElement.classList.remove('dark')
-    localStorage.setItem('theme', 'light')
+    applyTheme(getTheme())
   }, [])
 
   return (
@@ -34,6 +34,7 @@ function App() {
               <Route path="/fallback" element={<FallbackPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />
               <Route path="/logs" element={<LogsPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
               <Route path="/test" element={<Navigate to="/playground" replace />} />
               <Route path="/health" element={<Navigate to="/keys" replace />} />
             </Routes>

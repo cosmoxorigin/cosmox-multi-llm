@@ -10,6 +10,10 @@ export interface ChatMessage {
     model?: string
     latency?: number
     fallbackAttempts?: number
+    requestId?: string
+    cached?: boolean
+    finishReason?: string
+    isError?: boolean
   }
 }
 

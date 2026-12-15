@@ -295,3 +295,114 @@ export async function resolveFreeModels(
 
   return result;
 }
+
+export interface SyncFreeModelsResult {
+  added: Array<{ platform: string; modelId: string }>;
+  disabled: Array<{ platform: string; modelId: string }>;
+  reactivated: Array<{ platform: string; modelId: string }>;
+  checked: number;
+}
+
+function toDisplayName(platform: string, modelId: string): string {
+  const short = modelId.split('/').pop() ?? modelId;
+  const suffix = platform === 'openrouter' ? '' : ` (${platform === 'kilo' ? 'Kilo' : 'Pollinations'})`;
+  return `${short}${suffix}`;
+}
+
+/**
+ * Syncs newly discovered live $0 text models (OpenRouter, Kilo, Pollinations)
+ * into the local catalog + fallback chain, and updates availability for live
+ * public catalogs without removing user fallback history.
+ */
+export async function syncLiveFreeModels(): Promise<SyncFreeModelsResult> {
+  const db = getDb();
+  const added: Array<{ platform: string; modelId: string }> = [];
+  const disabled: Array<{ platform: string; modelId: string }> = [];
+  const reactivated: Array<{ platform: string; modelId: string }> = [];
+  let checked = 0;
+
+  const insertModel = db.prepare(`
+    INSERT OR IGNORE INTO models (
+      platform, model_id, display_name, intelligence_rank, speed_rank,
+      size_label, rpm_limit, rpd_limit, monthly_token_budget, context_window,
+      enabled, supports_tools, supports_vision, supports_reasoning
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+  `);
+  const insertFallback = db.prepare(`
+    INSERT OR IGNORE INTO fallback_config (model_db_id, priority, enabled)
+    VALUES (?, (SELECT COALESCE(MAX(priority), 0) + 1 FROM fallback_config), 1)
+  `);
+
+  for (const platform of ['openrouter', 'kilo', 'pollinations'] as const) {
+    const live = await fetchLivePricingCatalog(platform);
+    if (!live || live.liveIds.size === 0) continue;
+    checked += live.liveIds.size;
+
+    const existing = db
+      .prepare('SELECT id, model_id, enabled FROM models WHERE platform = ?')
+      .all(platform) as Array<{ id: number; model_id: string; enabled: number }>;
+    const existingMap = new Map(existing.map(r => [r.model_id, r]));
+
+    db.transaction(() => {
+      for (const modelId of live.freeIds) {
+        if (modelId.startsWith('~') || modelId === 'openrouter/free' || modelId === 'kilo-auto/free') continue;
+        const row = existingMap.get(modelId);
+        if (!row) {
+          const lower = modelId.toLowerCase();
+          const budget = platform === 'openrouter' ? '~6M' : platform === 'kilo' ? '~2-3M (200/hr)' : '~? (anon)';
+          const rpm = platform === 'openrouter' ? 20 : null;
+          const rpd = platform === 'openrouter' ? 50 : null;
+          const res = insertModel.run(
+            platform,
+            modelId,
+            toDisplayName(platform, modelId),
+            15,
+            9,
+            'Medium',
+            rpm,
+            rpd,
+            budget,
+            131072,
+            1,
+            lower.includes('vl') || lower.includes('vision') || lower.includes('gemma-4') || lower.includes('omni') ? 1 : 0,
+            lower.includes('reason') || lower.includes('think') || lower.includes('r1') ? 1 : 0,
+          );
+          if (res.changes > 0) {
+            insertFallback.run(res.lastInsertRowid);
+            added.push({ platform, modelId });
+          }
+        } else if (row.enabled === 0) {
+          db.prepare('UPDATE models SET enabled = 1 WHERE id = ?').run(row.id);
+          reactivated.push({ platform, modelId });
+        }
+      }
+
+      for (const row of existing) {
+        if (row.enabled === 1 && !live.freeIds.has(row.model_id)) {
+          db.prepare('UPDATE models SET enabled = 0 WHERE id = ?').run(row.id);
+          disabled.push({ platform, modelId: row.model_id });
+        }
+      }
+    })();
+  }
+
+  for (const platform of ['llm7', 'ollama'] as const) {
+    const liveIds = await fetchPublicCatalogIds(platform);
+    if (!liveIds || liveIds.size === 0) continue;
+    checked += liveIds.size;
+    const rows = db
+      .prepare('SELECT id, model_id, enabled FROM models WHERE platform = ? AND length(trim(monthly_token_budget)) > 0')
+      .all(platform) as Array<{ id: number; model_id: string; enabled: number }>;
+    db.transaction(() => {
+      for (const row of rows) {
+        if (row.enabled === 1 && !liveIds.has(row.model_id)) {
+          db.prepare('UPDATE models SET enabled = 0 WHERE id = ?').run(row.id);
+          disabled.push({ platform, modelId: row.model_id });
+        }
+      }
+    })();
+  }
+
+  clearFreeModelCache();
+  return { added, disabled, reactivated, checked };
+}

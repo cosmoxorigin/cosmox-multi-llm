@@ -65,8 +65,9 @@
 .composer>div.items-end:focus-within {border-color:#537cf1;box-shadow:0 0 0 3px #3656d812}
 .composer textarea,.composer button {border:none;box-shadow:none}
 .composer textarea {padding-inline:4px;outline:0}
-.composer button[aria-label="Attach Image"] {background:#f5f5f7;color:#454549;border-radius:50%}
-.composer button[aria-label="Send Message"] {border-radius:50%;background:#0066cc}
+.composer button[aria-label^="Attach"] {background:#f5f5f7;color:#454549;border-radius:50%}
+.composer button[aria-label="Send Message"],.composer button[aria-label="Stop generating"] {border-radius:50%;background:#0066cc}
+.composer button[aria-label="Stop generating"] {background:#dc2626}
 .composer button:disabled {opacity:.6}
 @media(max-width:760px){
   .surface {padding:24px 18px 36px}
@@ -349,3 +350,39 @@
 .test-confirm button{border:1px solid #ddd;border-radius:10px;min-width:100px;padding:9px 16px;cursor:pointer}
 .test-confirm button[value=run]{background:#222;color:white;border-color:#222}
 .test-confirm button:focus-visible{outline:2px solid #777;outline-offset:2px}
+
+/* Dark theme overrides for workspace shell & custom CSS surfaces */
+.dark body,.dark .workspace{background:#0f1117;color:#e5e7eb;--color-slate-900:#f3f4f6;--color-slate-800:#e5e7eb;--color-slate-700:#d1d5db;--color-slate-600:#a1a1aa;--color-slate-500:#9ca3af;--color-slate-400:#71717a;--color-slate-200:#27272f;--color-slate-100:#1f212b;--color-slate-50:#181a22}
+.dark .rail,.dark .rail.chat-rail{background:#13151e;border-color:#262936;color:#e5e7eb}
+.dark .rail header strong,.dark .chat-rail nav>a,.dark .chat-rail nav>button,.dark .rail-title{color:#e5e7eb}
+.dark .chat-rail header button,.dark .rail-search button,.dark .rail-actions,.dark .chat-rail .rail-heading,.dark .rail-health{color:#a1a1aa}
+.dark .chat-rail button:hover,.dark .chat-rail nav a:hover,.dark .chat-rail .rail-thread:hover,.dark .chat-rail footer a:hover{background:#202330}
+.dark .chat-rail nav>a[aria-current],.dark .chat-rail .rail-title[aria-current]{background:#252a3a;color:#ffffff}
+.dark .rail-search{background:#1a1d28;box-shadow:inset 0 0 0 1px #323648;color:#f3f4f6}
+.dark .rail-thread .rail-delete{background:#1b1e29;border-color:#323648;color:#f87171}
+.dark .chat-rail footer{border-color:#262936}
+.dark .chat-rail footer .token-usage,.dark .chat-rail footer .free-sidebar{color:#a1a1aa}
+.dark .chat-rail footer .token-usage strong,.dark .chat-rail footer .free-sidebar b{color:#f3f4f6}
+.dark .gateway-bar{background:#13151ee8;border-color:#262936}
+.dark .workspace .gateway-bar .bg-clip-text,.dark .workspace .glass-card .bg-clip-text.text-transparent,.dark .welcome h3{background:none;color:#f3f4f6}
+.dark .workspace .bg-white,.dark .surface .glass-card,.dark .surface .bento-card,.dark .model-checks,.dark .connection-pop,.dark .provider-menu,.dark .test-confirm{background:#181b25;border-color:#2a2e3e;color:#e5e7eb}
+.dark .surface .starters button{background:#1b1e2a;border-color:#272b3b;color:#e5e7eb}
+.dark .workspace .starters button:hover{background:#232737}
+.dark .workspace .welcome [role=status],.dark .probe-line,.dark .model-checks p,.dark .connection-pop p,.dark .test-confirm p{color:#a1a1aa}
+.dark .composer>div.items-end{background:#181b25;border-color:#2d3244;box-shadow:0 6px 24px #00000040}
+.dark .composer textarea{background:transparent;color:#f3f4f6}
+.dark .workspace .composer textarea::placeholder,.dark .workspace .studio :is(input,textarea)::placeholder{color:#71717a}
+.dark .composer button[aria-label^="Attach"]{background:#232737;color:#d1d5db}
+.dark .workspace .chat-tools{border-color:#262936}
+.dark .workspace .chat-actions button,.dark .workspace .connection-trigger{color:#c4c7d0}
+.dark .workspace .chat-actions button:is(:hover,[aria-expanded=true]),.dark .workspace .connection-trigger:is(:hover,[aria-expanded=true]){background:#232737;color:#ffffff}
+.dark .route-picker select,.dark .workspace .route-picker.with-key>label>select,.dark .model-checks select,.dark .check-bar button,.dark .check-row button,.dark .check-row a{background:#1c202c;border-color:#2f3447;color:#e5e7eb}
+.dark .workspace .route-picker.with-key>label>select:hover{background:#252a39}
+.dark .provider-menu [role="option"]{color:#e5e7eb}
+.dark .provider-menu [role="option"]:is([data-highlighted],:hover,[aria-selected="true"]){background:#253352;color:#93c5fd}
+.dark .check-list,.dark .check-row+.check-row{border-color:#272b3b}
+.dark .workspace .endpoint-copy{background:#222634;color:#e5e7eb}
+.dark .workspace .border-slate-100,.dark .workspace .border-slate-200,.dark .workspace .border-slate-200\/90,.dark .workspace .border-slate-200\/80{border-color:#2a2e3e}
+.dark .workspace .bg-slate-50,.dark .workspace .bg-slate-50\/80,.dark .workspace .bg-slate-50\/75,.dark .workspace .bg-slate-50\/70,.dark .workspace .bg-slate-50\/60,.dark .workspace .bg-slate-100{background-color:#1c202c}
+.dark .workspace .text-slate-900,.dark .workspace .text-slate-800,.dark .workspace .text-slate-700{color:#e5e7eb}
+.dark .workspace .text-slate-600,.dark .workspace .text-slate-500,.dark .workspace .text-slate-400{color:#9ca3af}

@@ -29,6 +29,9 @@ interface RequestLog {
   latencyMs: number
   inputTokens: number
   outputTokens: number
+  requestId?: string | null
+  keyId?: number | null
+  attempt?: number
   createdAt: string
 }
 
@@ -109,6 +112,7 @@ export default function LogsPage() {
     const matchesSearch =
       log.modelId.toLowerCase().includes(search.toLowerCase()) ||
       log.platform.toLowerCase().includes(search.toLowerCase()) ||
+      (log.requestId && log.requestId.toLowerCase().includes(search.toLowerCase())) ||
       (log.error && log.error.toLowerCase().includes(search.toLowerCase()))
 
     const matchesStatus = statusFilter === 'all' || log.status === statusFilter
@@ -146,6 +150,24 @@ export default function LogsPage() {
           <div className="flex flex-col min-w-0">
             <span className="text-[10px] uppercase tracking-wide">Output Tokens</span>
             <span className="text-slate-800 font-mono text-xs mt-1 font-bold">{log.outputTokens} tok</span>
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="text-[10px] uppercase tracking-wide">Trace Request ID</span>
+            <span className="text-slate-800 font-mono text-[11px] mt-1 font-bold truncate" title={log.requestId ?? undefined}>
+              {log.requestId || '—'}
+            </span>
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="text-[10px] uppercase tracking-wide">Provider Key</span>
+            <span className="text-slate-800 font-mono text-xs mt-1 font-bold">
+              {log.keyId ? `#${log.keyId}` : 'Auto / Custom'}
+            </span>
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="text-[10px] uppercase tracking-wide">Failover Attempt</span>
+            <span className="text-slate-800 font-mono text-xs mt-1 font-bold">
+              Attempt #{(log.attempt ?? 0) + 1}
+            </span>
           </div>
           <div className="flex flex-col min-w-0">
             <span className="text-[10px] uppercase tracking-wide">Timestamp</span>
@@ -484,7 +506,7 @@ export default function LogsPage() {
                           <span
                             className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${pColor.bg} ${pColor.border} ${pColor.text}`}
                           >
-                            {log.platform}
+                            {log.platform}{typeof log.attempt === 'number' && log.attempt > 0 ? ` · Retry #${log.attempt + 1}` : ''}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -592,11 +614,21 @@ export default function LogsPage() {
                             <span
                               className={`font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${pColor.bg} ${pColor.border} ${pColor.text}`}
                             >
-                              {log.platform}
+                              {log.platform}{typeof log.attempt === 'number' && log.attempt > 0 ? ` · Retry #${log.attempt + 1}` : ''}
                             </span>
                           </TableCell>
                           <TableCell className="text-xs font-bold text-slate-800 font-mono truncate max-w-[280px]" title={log.modelId}>
-                            {log.modelId}
+                            <span className="truncate">{log.modelId}</span>
+                            {typeof log.attempt === 'number' && log.attempt > 0 && (
+                              <span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 border border-amber-500/20 text-amber-700">
+                                Retry #{log.attempt + 1}
+                              </span>
+                            )}
+                            {log.requestId && (
+                              <span className="ml-1.5 text-[9px] font-mono text-slate-400">
+                                [{log.requestId}]
+                              </span>
+                            )}
                           </TableCell>
                           <TableCell className="text-right text-xs font-mono font-bold tabular-nums">
                             <span className={isFast ? 'text-emerald-600' : isSlow ? 'text-amber-600' : 'text-slate-600'}>

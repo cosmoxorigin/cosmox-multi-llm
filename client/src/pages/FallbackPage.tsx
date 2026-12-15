@@ -20,7 +20,7 @@ import { apiFetch } from '@/lib/api'
 import { PageHeader } from '@/components/layout/page-header'
 import { TokenUsageBar } from '@/components/features/fallback/token-budget-bar'
 import { SortableModelRow } from '@/components/features/fallback/fallback-row'
-import { Shuffle, Check, ShieldAlert, Brain, Zap, Coins, Search, CheckCheck, Ban, Sparkles } from 'lucide-react'
+import { Shuffle, Check, ShieldAlert, Brain, Zap, Coins, Search, CheckCheck, Ban, Sparkles, RefreshCw } from 'lucide-react'
 
 interface FallbackEntry {
   modelDbId: number
@@ -39,6 +39,9 @@ interface FallbackEntry {
   rpdLimit: number | null
   monthlyTokenBudget: string
   keyCount: number
+  supportsTools?: boolean
+  supportsVision?: boolean
+  supportsReasoning?: boolean
 }
 
 interface TokenUsageData {
@@ -51,6 +54,27 @@ export default function FallbackPage() {
   const queryClient = useQueryClient()
   const [localEntries, setLocalEntries] = useState<FallbackEntry[] | null>(null)
   const [search, setSearch] = useState('')
+  const [syncMessage, setSyncMessage] = useState<string | null>(null)
+
+  const syncMutation = useMutation({
+    mutationFn: () => apiFetch<{
+      checked: number
+      added: Array<{ platform: string; modelId: string }>
+      disabled: Array<{ platform: string; modelId: string }>
+      reactivated: Array<{ platform: string; modelId: string }>
+    }>('/api/models/sync', { method: 'POST' }),
+    onSuccess: (res) => {
+      for (const k of ['fallback', 'chat-models', 'models', 'checks']) {
+        void queryClient.invalidateQueries({ queryKey: [k] })
+      }
+      setSyncMessage(`Synced live free catalogs (${res.checked} checked, +${res.added.length} added, +${res.reactivated.length} restored, -${res.disabled.length} disabled).`)
+      setTimeout(() => setSyncMessage(null), 6000)
+    },
+    onError: (err: Error) => {
+      setSyncMessage(`Sync failed: ${err.message}`)
+      setTimeout(() => setSyncMessage(null), 6000)
+    },
+  })
 
   const { data: entries = [], isLoading } = useQuery<FallbackEntry[]>({
     queryKey: ['fallback'],
@@ -179,9 +203,24 @@ export default function FallbackPage() {
               <Coins className="size-3.5 text-emerald-500 shrink-0" />
               <span>Budget</span>
             </button>
+            <button
+              onClick={() => syncMutation.mutate()}
+              disabled={syncMutation.isPending}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-sky-50 text-[11px] font-bold text-slate-600 hover:text-sky-700 transition-all active:scale-95 disabled:opacity-50 cursor-pointer whitespace-nowrap border-l border-slate-100"
+              title="Discover new $0 live free models and prune deprecated ones"
+            >
+              <RefreshCw className={`size-3.5 text-sky-500 shrink-0 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
+              <span>{syncMutation.isPending ? 'Syncing…' : 'Sync free'}</span>
+            </button>
           </div>
         }
       />
+
+      {syncMessage && (
+        <div role="status" className="px-3.5 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs font-semibold text-sky-800">
+          {syncMessage}
+        </div>
+      )}
 
       {/* Allocation status bar */}
       {tokenUsage && tokenUsage.totalBudget > 0 && <TokenUsageBar data={tokenUsage} />}

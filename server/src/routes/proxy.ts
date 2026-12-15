@@ -2,11 +2,20 @@ import crypto from 'crypto';
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import type { ChatMessage } from '@cosmox-multi-llm/shared/types.js';
-import { routeRequest, recordRateLimitHit, recordSuccess, type RouteResult } from '../services/router.js';
+import type {
+  ChatCompletionChunk,
+  ChatCompletionResponse,
+  ChatMessage,
+  ChatToolChoice,
+  ChatToolDefinition,
+} from '@cosmox-multi-llm/shared/types.js';
+import { routeRequest, recordRateLimitHit, recordSuccess, type RouteRequirements, type RouteResult } from '../services/router.js';
 import { recordRequest, recordTokens, setCooldown } from '../services/ratelimit.js';
-import { getDb, getUnifiedApiKey } from '../db/index.js';
+import { getDb, hasDb } from '../db/index.js';
 import { contentToString } from '../lib/content.js';
+import { authenticateGatewayRequest } from '../services/gatewayAuth.js';
+import { buildCacheKey, getCachedResponse, isCacheEnabled, setCachedResponse } from '../services/cache.js';
+import { emitWebhookEvent } from '../services/webhooks.js';
 
 export const proxyRouter = Router();
 
@@ -20,38 +29,22 @@ function isAutoModel(modelId: string | undefined): boolean {
   return modelId === AUTO_MODEL_ID;
 }
 
-// Constant-time string comparison for the unified API key. Plain `===` leaks
-// length and per-character timing, which a network attacker could in principle
-// use to recover the key one byte at a time.
-function timingSafeStringEqual(provided: string, expected: string): boolean {
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  // Compare against a same-length buffer regardless of input length so the
-  // comparison itself runs in constant time; the explicit length check at the
-  // end is what actually decides equality when lengths differ.
-  const compareA = a.length === b.length ? a : Buffer.alloc(b.length);
-  return crypto.timingSafeEqual(compareA, b) && a.length === b.length;
-}
-
 // Sticky sessions: track which model served each "session"
-// Key: hash of first user message → model_db_id
+// Key: hash of first user message -> model_db_id
 // This prevents model switching mid-conversation which causes hallucination
 const stickySessionMap = new Map<string, { modelDbId: number; lastUsed: number }>();
 const STICKY_TTL_MS = 30 * 60 * 1000; // 30 min session TTL
 
 function getSessionKey(messages: ChatMessage[]): string {
-  // Use the first user message as session identifier — clients like Hermes
-  // re-send the full conversation each turn, so the first user message is
-  // stable across turns. Hash the FULL message (not a 100-char slice) so
-  // distinct conversations with identical openings don't collide.
   const firstUser = messages.find(m => m.role === 'user');
-  if (!firstUser || typeof firstUser.content !== 'string') return '';
-  const hash = crypto.createHash('sha1').update(firstUser.content).digest('hex');
+  if (!firstUser) return '';
+  const text = typeof firstUser.content === 'string' ? firstUser.content : contentToString(firstUser.content);
+  if (!text) return '';
+  const hash = crypto.createHash('sha1').update(text).digest('hex');
   return `${hash}:${messages.length > 2 ? 'multi' : 'single'}`;
 }
 
 function getStickyModel(messages: ChatMessage[]): number | undefined {
-  // Only apply sticky for multi-turn (has assistant messages = continuation)
   const hasAssistant = messages.some(m => m.role === 'assistant');
   if (!hasAssistant) return undefined;
 
@@ -69,11 +62,11 @@ function getStickyModel(messages: ChatMessage[]): number | undefined {
 }
 
 function setStickyModel(messages: ChatMessage[], modelDbId: number) {
+  if (modelDbId <= 0) return;
   const key = getSessionKey(messages);
   if (!key) return;
   stickySessionMap.set(key, { modelDbId, lastUsed: Date.now() });
 
-  // Cleanup old entries
   if (stickySessionMap.size > 500) {
     const now = Date.now();
     for (const [k, v] of stickySessionMap) {
@@ -82,29 +75,27 @@ function setStickyModel(messages: ChatMessage[], modelDbId: number) {
   }
 }
 
-// OpenAI-compatible /models endpoint (used by Hermes for metadata)
+export function hasVisionContent(messages: ChatMessage[]): boolean {
+  return messages.some(m =>
+    Array.isArray(m.content) &&
+    m.content.some(b => b?.type === 'image_url' || b?.type === 'image' || b?.type === 'input_image'),
+  );
+}
+
+// OpenAI-compatible /models endpoint (used by Hermes / OpenAI SDKs for discovery)
 proxyRouter.get('/models', (_req: Request, res: Response) => {
   const db = getDb();
   const models = db.prepare('SELECT platform, model_id, display_name, context_window FROM models WHERE enabled = 1 ORDER BY intelligence_rank').all() as any[];
+  const customModels = hasDb()
+    ? db.prepare('SELECT id, name, kind, model_id FROM custom_providers WHERE enabled = 1 ORDER BY priority ASC, id ASC').all() as any[]
+    : [];
+
   res.json({
     object: 'list',
     data: [
-      {
-        id: AUTO_MODEL_ID,
-        object: 'model',
-        created: 0,
-        owned_by: 'cosmox-multi-llm',
-        name: 'Auto (router picks the best available model)',
-        context_window: null,
-      },
-      ...models.map(m => ({
-        id: m.model_id,
-        object: 'model',
-        created: 0,
-        owned_by: m.platform,
-        name: m.display_name,
-        context_window: m.context_window,
-      })),
+      { id: AUTO_MODEL_ID, object: 'model', created: 0, owned_by: 'cosmox-multi-llm', name: 'Auto (router picks the best available model)', context_window: null },
+      ...models.map(m => ({ id: m.model_id, object: 'model', created: 0, owned_by: m.platform, name: m.display_name, context_window: m.context_window })),
+      ...customModels.map(c => ({ id: c.model_id, object: 'model', created: 0, owned_by: c.kind, name: `${c.name} (${c.model_id})`, context_window: null })),
     ],
   });
 });
@@ -121,11 +112,7 @@ const toolCallSchema = z.object({
   thought_signature: z.string().optional(),
 });
 
-// OpenAI multimodal envelope. Clients like opencode / continue.dev send
-// content as an array of typed blocks even when only text is present. We
-// accept the envelope on the wire and flatten to string for providers that
-// don't support arrays (Cohere, Cloudflare). Non-text blocks pass z validation
-// but get dropped by contentToString — vision/audio still isn't supported.
+// OpenAI multimodal envelope.
 const contentBlockSchema = z.object({ type: z.string() }).passthrough();
 const contentSchema = z.union([z.string(), z.array(contentBlockSchema)]);
 
@@ -215,32 +202,663 @@ export function isRetryableError(err: any): boolean {
     || msg.includes('econnrefused') || msg.includes('econnreset')
     || msg.includes('503') || msg.includes('unavailable')
     || msg.includes('500') || msg.includes('internal server error')
-    // 413: this model's payload limit is too small for the request, but another
-    // provider in the fallback chain may have a larger limit. Same reasoning as 503.
     || msg.includes('413') || msg.includes('payload too large') || msg.includes('request body too large')
     || msg.includes('request entity too large') || msg.includes('content too large')
-    // 404: model deprecated/removed upstream (e.g. OpenRouter's "no endpoints found"
-    // for a model that's been pulled). Rotate to the next model in the chain —
-    // setCooldown + the health checker will avoid this model on subsequent requests.
     || msg.includes('404') || msg.includes('not found') || msg.includes('no endpoints found');
 }
 
-proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
-  const start = Date.now();
+export interface RoutedChatInput {
+  messages: ChatMessage[];
+  model?: string;
+  temperature?: number;
+  max_tokens?: number;
+  top_p?: number;
+  tools?: ChatToolDefinition[];
+  tool_choice?: ChatToolChoice;
+  parallel_tool_calls?: boolean;
+  pinnedKeyId?: number;
+  requestId: string;
+  useCache: boolean;
+  treatClaudeAliasAsAuto?: boolean;
+}
 
-  // Authenticate with the unified API key for every proxy request, including
-  // loopback callers. Browser pages can reach localhost, so socket locality is
-  // not a reliable authorization boundary.
-  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
-  const unifiedKey = getUnifiedApiKey();
-  if (!token || !timingSafeStringEqual(token, unifiedKey)) {
-    res.status(401).json({
-      error: { message: 'Invalid API key', type: 'authentication_error' },
+export type RoutedChatOutcome =
+  | {
+      ok: true;
+      response: ChatCompletionResponse;
+      routePlatform: string;
+      routeModel: string;
+      attempt: number;
+      cacheHit: boolean;
+    }
+  | {
+      ok: false;
+      status: number;
+      message: string;
+      type: string;
+      code?: string;
+    };
+
+export interface StreamCallbacks {
+  isAborted: () => boolean;
+  onStart: (meta: { route: RouteResult; attempt: number }) => void;
+  onChunk: (chunk: ChatCompletionChunk) => void;
+  onComplete: (meta: { route: RouteResult; attempt: number; outputTokens: number }) => void;
+  onMidStreamError: (err: Error, meta: { route: RouteResult; attempt: number }) => void;
+  onPreStreamFailure: (err: { status: number; message: string; type: string; code?: string }) => void;
+}
+
+function customProviderMatchesScope(platform: string, id: string): boolean {
+  const db = getDb();
+  if (platform.startsWith('custom:')) {
+    const customId = Number(platform.slice(7));
+    if (!Number.isSafeInteger(customId) || customId < 1) return false;
+    return Boolean(db.prepare(
+      "SELECT 1 FROM custom_providers WHERE enabled = 1 AND id = ? AND (? = 'auto' OR model_id = ?)",
+    ).get(customId, id, id));
+  }
+  if (platform === 'local' || platform === 'custom') {
+    return Boolean(db.prepare(
+      "SELECT 1 FROM custom_providers WHERE enabled = 1 AND kind = ? AND (? = 'auto' OR model_id = ?)",
+    ).get(platform, id, id));
+  }
+  return false;
+}
+
+type ScopeResolution =
+  | {
+      ok: true;
+      preferredModel?: number;
+      scope?: { platform: string; modelId?: string; keyId?: number };
+    }
+  | {
+      ok: false;
+      status: number;
+      message: string;
+      type: string;
+      code?: string;
+    };
+
+function resolveScope(
+  messages: ChatMessage[],
+  requestedModel?: string,
+  pinnedKeyId?: number,
+  treatClaudeAliasAsAuto = false,
+): ScopeResolution {
+  let preferredModel: number | undefined;
+  let scope: { platform: string; modelId?: string; keyId?: number } | undefined;
+  const db = getDb();
+
+  if (requestedModel?.includes('::')) {
+    const [platform, id, extra] = requestedModel.split('::');
+    const validCatalog = Boolean(platform && id && extra === undefined && db.prepare(
+      "SELECT 1 FROM models WHERE enabled = 1 AND platform = ? AND (? = 'auto' OR model_id = ?)",
+    ).get(platform, id, id));
+    const validCustom = Boolean(platform && id && extra === undefined && customProviderMatchesScope(platform, id));
+    if (!validCatalog && !validCustom) {
+      return {
+        ok: false,
+        status: 400,
+        message: 'Unknown or disabled provider/model selection.',
+        type: 'invalid_request_error',
+        code: 'model_not_found',
+      };
+    }
+    scope = { platform, modelId: id === 'auto' ? undefined : id };
+  } else if (!requestedModel || isAutoModel(requestedModel)) {
+    preferredModel = getStickyModel(messages);
+  } else {
+    const enabled = db.prepare('SELECT id FROM models WHERE model_id = ? AND enabled = 1').get(requestedModel) as { id: number } | undefined;
+    if (enabled) {
+      preferredModel = enabled.id;
+    } else {
+      const enabledCustom = hasDb()
+        ? db.prepare('SELECT id, kind, model_id FROM custom_providers WHERE model_id = ? AND enabled = 1 ORDER BY priority ASC, id ASC LIMIT 1').get(requestedModel) as { id: number; kind: string; model_id: string } | undefined
+        : undefined;
+      if (enabledCustom) {
+        scope = { platform: `custom:${enabledCustom.id}`, modelId: enabledCustom.model_id };
+      } else if (treatClaudeAliasAsAuto && requestedModel.toLowerCase().startsWith('claude-')) {
+        preferredModel = getStickyModel(messages);
+      } else {
+        const disabled = db.prepare('SELECT id FROM models WHERE model_id = ?').get(requestedModel) as { id: number } | undefined;
+        const disabledCustom = hasDb()
+          ? db.prepare('SELECT id FROM custom_providers WHERE model_id = ?').get(requestedModel) as { id: number } | undefined
+          : undefined;
+        const reason = disabled || disabledCustom ? 'is disabled' : 'is not in the catalog';
+        return {
+          ok: false,
+          status: 400,
+          message: `Model '${requestedModel}' ${reason}. Use 'auto' (or omit the 'model' field) to auto-route, or call /v1/models for the available list.`,
+          type: 'invalid_request_error',
+          code: 'model_not_found',
+        };
+      }
+    }
+  }
+
+  if (pinnedKeyId !== undefined) {
+    if (!scope || !Number.isSafeInteger(pinnedKeyId) || !db.prepare(
+      "SELECT 1 FROM api_keys WHERE id=? AND platform=? AND enabled=1 AND status!='invalid'",
+    ).get(pinnedKeyId, scope.platform)) {
+      return {
+        ok: false,
+        status: 400,
+        message: 'Selected key unavailable. Choose another key or Auto.',
+        type: 'invalid_request_error',
+      };
+    }
+    scope.keyId = pinnedKeyId;
+  }
+
+  return { ok: true, preferredModel, scope };
+}
+
+function estimateTokens(messages: ChatMessage[], maxTokens?: number) {
+  const inputTokens = messages.reduce((sum, m) => {
+    const text = contentToString(m.content);
+    return sum + Math.ceil(text.length / 4);
+  }, 0);
+  return { inputTokens, total: inputTokens + (maxTokens ?? 1000) };
+}
+
+function buildRequirements(messages: ChatMessage[], tools?: ChatToolDefinition[]): RouteRequirements {
+  return {
+    tools: Boolean(tools && tools.length > 0),
+    vision: hasVisionContent(messages),
+  };
+}
+
+export async function executeNonStreamingChat(input: RoutedChatInput): Promise<RoutedChatOutcome> {
+  const start = Date.now();
+  const {
+    messages,
+    model: requestedModel,
+    temperature,
+    max_tokens,
+    top_p,
+    tools,
+    tool_choice,
+    parallel_tool_calls,
+    pinnedKeyId,
+    requestId,
+    useCache,
+    treatClaudeAliasAsAuto = false,
+  } = input;
+
+  const resolved = resolveScope(messages, requestedModel, pinnedKeyId, treatClaudeAliasAsAuto);
+  if (!resolved.ok) return resolved;
+
+  const { inputTokens: estimatedInputTokens, total: estimatedTotal } = estimateTokens(messages, max_tokens);
+  const requirements = buildRequirements(messages, tools);
+  const cacheKey = useCache
+    ? buildCacheKey({
+        model: requestedModel ?? AUTO_MODEL_ID,
+        pinnedKeyId: pinnedKeyId ?? null,
+        messages,
+        temperature: temperature ?? null,
+        max_tokens: max_tokens ?? null,
+        top_p: top_p ?? null,
+        tools: tools ?? null,
+        tool_choice: tool_choice ?? null,
+        parallel_tool_calls: parallel_tool_calls ?? null,
+      })
+    : null;
+
+  if (cacheKey) {
+    const cached = getCachedResponse(cacheKey);
+    if (cached) {
+      const platform = cached._routed_via?.platform ?? 'cache';
+      logRequest(
+        platform,
+        cached.model,
+        'success',
+        cached.usage?.prompt_tokens ?? estimatedInputTokens,
+        cached.usage?.completion_tokens ?? 0,
+        Date.now() - start,
+        null,
+        requestId,
+        null,
+        0,
+      );
+      return {
+        ok: true,
+        response: cached,
+        routePlatform: platform,
+        routeModel: cached.model,
+        attempt: 0,
+        cacheHit: true,
+      };
+    }
+  }
+
+  const skipKeys = new Set<string>();
+  let lastError: any = null;
+  let retryModel: number | undefined;
+
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    let route: RouteResult;
+    try {
+      route = routeRequest(
+        estimatedTotal,
+        skipKeys.size > 0 ? skipKeys : undefined,
+        retryModel ?? resolved.preferredModel,
+        resolved.scope,
+        requirements,
+      );
+      if (retryModel && !route.isCustom && route.modelDbId !== retryModel) {
+        recordRateLimitHit(retryModel);
+      }
+      retryModel = undefined;
+    } catch (err: any) {
+      if (retryModel) recordRateLimitHit(retryModel);
+      emitWebhookEvent('exhausted', err?.message ?? 'All models exhausted', {
+        requestId,
+        requestedModel: requestedModel ?? AUTO_MODEL_ID,
+        lastError: lastError?.message ?? null,
+      });
+      if (lastError) {
+        const all400 = /\bAPI error 400\b/.test(String(lastError.message));
+        return {
+          ok: false,
+          status: all400 ? 502 : 429,
+          message: all400
+            ? `Provider rejected request across available models. Last: ${lastError.message}`
+            : `${resolved.scope ? 'Selected route unavailable' : 'All models rate-limited'}. Last error: ${lastError.message}`,
+          type: all400 ? 'provider_error' : 'rate_limit_error',
+        };
+      }
+      return {
+        ok: false,
+        status: err.status ?? 503,
+        message: err.message,
+        type: 'routing_error',
+      };
+    }
+
+    if (!route.isCustom) {
+      recordRequest(route.platform, route.modelId, route.keyId);
+    }
+
+    try {
+      let result;
+      try {
+        result = await route.provider.chatCompletion(
+          route.apiKey,
+          messages,
+          route.modelId,
+          { temperature, max_tokens, top_p, tools, tool_choice, parallel_tool_calls },
+        );
+      } catch (firstErr: any) {
+        if (/API error 400\b/.test(firstErr?.message ?? '') && resolved.scope?.modelId) {
+          result = await route.provider.chatCompletion(
+            route.apiKey,
+            messages,
+            route.modelId,
+            {
+              temperature: temperature !== undefined ? Math.min(temperature, 0.7) : undefined,
+              max_tokens,
+              tools,
+              tool_choice,
+            },
+          );
+        } else {
+          throw firstErr;
+        }
+      }
+
+      const totalTokens = result.usage?.total_tokens ?? 0;
+      if (!route.isCustom) {
+        recordTokens(route.platform, route.modelId, route.keyId, totalTokens);
+        recordSuccess(route.modelDbId);
+        setStickyModel(messages, route.modelDbId);
+      }
+
+      if (cacheKey) {
+        setCachedResponse(cacheKey, route.modelId, route.platform, result);
+      }
+
+      logRequest(
+        route.platform,
+        route.modelId,
+        'success',
+        result.usage?.prompt_tokens ?? 0,
+        result.usage?.completion_tokens ?? 0,
+        Date.now() - start,
+        null,
+        requestId,
+        route.isCustom ? null : route.keyId,
+        attempt,
+      );
+
+      return {
+        ok: true,
+        response: result,
+        routePlatform: route.platform,
+        routeModel: route.modelId,
+        attempt,
+        cacheHit: false,
+      };
+    } catch (err: any) {
+      const latency = Date.now() - start;
+      logRequest(
+        route.platform,
+        route.modelId,
+        'error',
+        estimatedInputTokens,
+        0,
+        latency,
+        err.message,
+        requestId,
+        route.isCustom ? null : route.keyId,
+        attempt,
+      );
+
+      if (/API error (403|404|410)\b/.test(err.message)) {
+        if (!route.isCustom) {
+          getDb().prepare('INSERT OR REPLACE INTO model_checks VALUES(?,?,?,?)')
+            .run(route.keyId, route.modelDbId, err.message.includes('403') ? 'Denied' : 'Unavailable', Date.now());
+        }
+        const skipId = `${route.platform}:${route.modelId}:${route.keyId}`;
+        skipKeys.add(skipId);
+        setCooldown(route.platform, route.modelId, route.keyId, 120_000);
+        lastError = err;
+        if (!resolved.scope?.modelId) continue;
+        return {
+          ok: false,
+          status: 502,
+          message: 'Model access denied or unavailable. Open API keys -> Verify models to find a working alternative.',
+          type: 'provider_error',
+        };
+      }
+
+      if (isRetryableError(err) || (/API error 400\b/.test(err.message) && !resolved.scope?.modelId)) {
+        const skipId = `${route.platform}:${route.modelId}:${route.keyId}`;
+        skipKeys.add(skipId);
+        setCooldown(route.platform, route.modelId, route.keyId, 120_000);
+        if (!route.isCustom) {
+          if (isQuotaError(err.message)) retryModel = route.modelDbId;
+          else recordRateLimitHit(route.modelDbId);
+        }
+        if (isQuotaError(err.message)) {
+          emitWebhookEvent('rate_limited', `Rate limited on ${route.platform}/${route.modelId}`, {
+            platform: route.platform,
+            modelId: route.modelId,
+            attempt,
+            requestId,
+          });
+        }
+        lastError = err;
+        console.log(`[Proxy] ${err.message.slice(0, 60)} from ${route.displayName}, falling back (attempt ${attempt + 1}/${MAX_RETRIES})`);
+        continue;
+      }
+
+      return {
+        ok: false,
+        status: 502,
+        message: `Provider error (${route.displayName}): ${err.message}`,
+        type: 'provider_error',
+      };
+    }
+  }
+
+  emitWebhookEvent('exhausted', `All models rate-limited after ${MAX_RETRIES} attempts`, {
+    requestId,
+    requestedModel: requestedModel ?? AUTO_MODEL_ID,
+    lastError: lastError?.message ?? null,
+  });
+
+  return {
+    ok: false,
+    status: 429,
+    message: `All models rate-limited after ${MAX_RETRIES} attempts. Last: ${lastError?.message}`,
+    type: 'rate_limit_error',
+  };
+}
+
+export async function executeStreamingChat(input: RoutedChatInput, callbacks: StreamCallbacks): Promise<void> {
+  const start = Date.now();
+  const {
+    messages,
+    model: requestedModel,
+    temperature,
+    max_tokens,
+    top_p,
+    tools,
+    tool_choice,
+    parallel_tool_calls,
+    pinnedKeyId,
+    requestId,
+    treatClaudeAliasAsAuto = false,
+  } = input;
+
+  const resolved = resolveScope(messages, requestedModel, pinnedKeyId, treatClaudeAliasAsAuto);
+  if (!resolved.ok) {
+    callbacks.onPreStreamFailure(resolved);
+    return;
+  }
+
+  const { inputTokens: estimatedInputTokens, total: estimatedTotal } = estimateTokens(messages, max_tokens);
+  const requirements = buildRequirements(messages, tools);
+
+  const skipKeys = new Set<string>();
+  let lastError: any = null;
+  let retryModel: number | undefined;
+
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    let route: RouteResult;
+    try {
+      route = routeRequest(
+        estimatedTotal,
+        skipKeys.size > 0 ? skipKeys : undefined,
+        retryModel ?? resolved.preferredModel,
+        resolved.scope,
+        requirements,
+      );
+      if (retryModel && !route.isCustom && route.modelDbId !== retryModel) {
+        recordRateLimitHit(retryModel);
+      }
+      retryModel = undefined;
+    } catch (err: any) {
+      if (retryModel) recordRateLimitHit(retryModel);
+      emitWebhookEvent('exhausted', err?.message ?? 'All models exhausted', {
+        requestId,
+        requestedModel: requestedModel ?? AUTO_MODEL_ID,
+        lastError: lastError?.message ?? null,
+      });
+      if (lastError) {
+        const all400 = /\bAPI error 400\b/.test(String(lastError.message));
+        callbacks.onPreStreamFailure({
+          status: all400 ? 502 : 429,
+          message: all400
+            ? `Provider rejected request across available models. Last: ${lastError.message}`
+            : `${resolved.scope ? 'Selected route unavailable' : 'All models rate-limited'}. Last error: ${lastError.message}`,
+          type: all400 ? 'provider_error' : 'rate_limit_error',
+        });
+      } else {
+        callbacks.onPreStreamFailure({
+          status: err.status ?? 503,
+          message: err.message,
+          type: 'routing_error',
+        });
+      }
+      return;
+    }
+
+    if (!route.isCustom) {
+      recordRequest(route.platform, route.modelId, route.keyId);
+    }
+
+    let totalOutputTokens = 0;
+    let streamStarted = false;
+    const streamOpts = { temperature, max_tokens, top_p, tools, tool_choice, parallel_tool_calls };
+    const runStreamOnce = async (opts: typeof streamOpts) => {
+      const gen = route.provider.streamChatCompletion(
+        route.apiKey,
+        messages,
+        route.modelId,
+        opts,
+      );
+
+      for await (const chunk of gen) {
+        if (callbacks.isAborted()) break;
+        if (!streamStarted) {
+          callbacks.onStart({ route, attempt });
+          streamStarted = true;
+        }
+        const text = chunk.choices[0]?.delta?.content ?? '';
+        const reasoning = ((chunk.choices[0]?.delta as Record<string, unknown> | undefined)?.reasoning_content as string | undefined) ?? '';
+        const argChunk = chunk.choices[0]?.delta?.tool_calls?.map(tc => tc.function?.arguments ?? '').join('') ?? '';
+        totalOutputTokens += Math.ceil((text.length + reasoning.length + argChunk.length) / 4);
+        callbacks.onChunk(chunk);
+      }
+    };
+
+    try {
+      try {
+        await runStreamOnce(streamOpts);
+      } catch (firstErr: any) {
+        if (!streamStarted && /API error 400\b/.test(firstErr?.message ?? '') && resolved.scope?.modelId) {
+          await runStreamOnce({
+            temperature: temperature !== undefined ? Math.min(temperature, 0.7) : undefined,
+            max_tokens,
+            top_p: undefined,
+            tools,
+            tool_choice,
+            parallel_tool_calls: undefined,
+          });
+        } else {
+          throw firstErr;
+        }
+      }
+
+      if (!streamStarted && !callbacks.isAborted()) {
+        callbacks.onStart({ route, attempt });
+      }
+      callbacks.onComplete({ route, attempt, outputTokens: totalOutputTokens });
+
+      if (!route.isCustom) {
+        recordTokens(route.platform, route.modelId, route.keyId, estimatedInputTokens + totalOutputTokens);
+        recordSuccess(route.modelDbId);
+        setStickyModel(messages, route.modelDbId);
+      }
+
+      logRequest(
+        route.platform,
+        route.modelId,
+        'success',
+        estimatedInputTokens,
+        totalOutputTokens,
+        Date.now() - start,
+        null,
+        requestId,
+        route.isCustom ? null : route.keyId,
+        attempt,
+      );
+      return;
+    } catch (err: any) {
+      if (streamStarted) {
+        logRequest(
+          route.platform,
+          route.modelId,
+          'error',
+          estimatedInputTokens,
+          totalOutputTokens,
+          Date.now() - start,
+          err.message,
+          requestId,
+          route.isCustom ? null : route.keyId,
+          attempt,
+        );
+        callbacks.onMidStreamError(err, { route, attempt });
+        return;
+      }
+
+      logRequest(
+        route.platform,
+        route.modelId,
+        'error',
+        estimatedInputTokens,
+        0,
+        Date.now() - start,
+        err.message,
+        requestId,
+        route.isCustom ? null : route.keyId,
+        attempt,
+      );
+
+      if (/API error (403|404|410)\b/.test(err.message)) {
+        if (!route.isCustom) {
+          getDb().prepare('INSERT OR REPLACE INTO model_checks VALUES(?,?,?,?)')
+            .run(route.keyId, route.modelDbId, err.message.includes('403') ? 'Denied' : 'Unavailable', Date.now());
+        }
+        const skipId = `${route.platform}:${route.modelId}:${route.keyId}`;
+        skipKeys.add(skipId);
+        setCooldown(route.platform, route.modelId, route.keyId, 120_000);
+        lastError = err;
+        if (!resolved.scope?.modelId) continue;
+        callbacks.onPreStreamFailure({
+          status: 502,
+          message: 'Model access denied or unavailable. Open API keys -> Verify models to find a working alternative.',
+          type: 'provider_error',
+        });
+        return;
+      }
+
+      if (isRetryableError(err) || (/API error 400\b/.test(err.message) && !resolved.scope?.modelId)) {
+        const skipId = `${route.platform}:${route.modelId}:${route.keyId}`;
+        skipKeys.add(skipId);
+        setCooldown(route.platform, route.modelId, route.keyId, 120_000);
+        if (!route.isCustom) {
+          if (isQuotaError(err.message)) retryModel = route.modelDbId;
+          else recordRateLimitHit(route.modelDbId);
+        }
+        if (isQuotaError(err.message)) {
+          emitWebhookEvent('rate_limited', `Rate limited on ${route.platform}/${route.modelId}`, {
+            platform: route.platform,
+            modelId: route.modelId,
+            attempt,
+            requestId,
+          });
+        }
+        lastError = err;
+        console.log(`[Proxy] ${err.message.slice(0, 60)} from ${route.displayName}, falling back (attempt ${attempt + 1}/${MAX_RETRIES})`);
+        continue;
+      }
+
+      callbacks.onPreStreamFailure({
+        status: 502,
+        message: `Provider error (${route.displayName}): ${err.message}`,
+        type: 'provider_error',
+      });
+      return;
+    }
+  }
+
+  emitWebhookEvent('exhausted', `All models rate-limited after ${MAX_RETRIES} attempts`, {
+    requestId,
+    requestedModel: requestedModel ?? AUTO_MODEL_ID,
+    lastError: lastError?.message ?? null,
+  });
+
+  callbacks.onPreStreamFailure({
+    status: 429,
+    message: `All models rate-limited after ${MAX_RETRIES} attempts. Last: ${lastError?.message}`,
+    type: 'rate_limit_error',
+  });
+}
+
+proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
+  const auth = authenticateGatewayRequest(req);
+  if (!auth.ok) {
+    res.status(auth.status).json({
+      error: { message: auth.message, type: auth.type },
     });
     return;
   }
 
-  // Validate request
+  const requestId = req.get('X-Request-Id')?.trim() || crypto.randomUUID().slice(0, 16);
+  res.setHeader('X-Request-Id', requestId);
+
   const parsed = chatCompletionSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({
@@ -259,12 +877,14 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
         role: 'assistant',
         content: m.content ?? null,
         ...(m.name ? { name: m.name } : {}),
-        ...(m.tool_calls ? { tool_calls: m.tool_calls.map(tc => ({
-          id: tc.id,
-          type: tc.type,
-          function: tc.function,
-          thought_signature: tc.thought_signature,
-        })) } : {}),
+        ...(m.tool_calls ? {
+          tool_calls: m.tool_calls.map(tc => ({
+            id: tc.id,
+            type: tc.type,
+            function: tc.function,
+            thought_signature: tc.thought_signature,
+          })),
+        } : {}),
       };
     }
 
@@ -284,226 +904,94 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
     };
   });
 
-  // Token estimation is intentionally a heuristic (~4 chars per token). Used
-  // for routing decisions (skip a model whose budget is too small) and for
-  // streaming bookkeeping where the provider doesn't echo a final usage count.
-  // Non-streaming requests reconcile against the provider's real `usage` block
-  // (see line ~340). Streaming will drift from real consumption — accepted
-  // tradeoff because per-request usage isn't always returned mid-stream.
-  const estimatedInputTokens = messages.reduce((sum, m) => {
-    const text = contentToString(m.content);
-    return sum + Math.ceil(text.length / 4);
-  }, 0);
-  const estimatedTotal = estimatedInputTokens + (max_tokens ?? 1000);
-
-  // Explicit `model` field pins routing. If the catalog has no enabled row
-  // matching the requested id, return 400 — silently auto-routing to a
-  // different model would be surprising to OpenAI-compatible clients.
-  // Sticky-session is the fallback when no `model` field was sent at all.
-  let preferredModel: number | undefined;
-  // Dashboard requests use provider::model to distinguish shared model IDs.
-  // Never relax this scope during retries, including provider-only Auto.
-  let scope: { platform: string; modelId?: string; keyId?: number } | undefined;
-  if (requestedModel?.includes('::')) {
-    const [platform, id, extra] = requestedModel.split('::');
-    if (!platform || !id || extra !== undefined || !getDb().prepare(
-      "SELECT 1 FROM models WHERE enabled = 1 AND platform = ? AND (? = 'auto' OR model_id = ?)"
-    ).get(platform, id, id)) {
-      res.status(400).json({ error: { message: 'Unknown or disabled provider/model selection.', code: 'model_not_found' } });
-      return;
-    }
-    scope = { platform, modelId: id === 'auto' ? undefined : id };
-  } else if (isAutoModel(requestedModel)) {
-    // Explicit "auto" → behave exactly like an omitted model field.
-    preferredModel = getStickyModel(messages);
-  } else if (requestedModel) {
-    const db = getDb();
-    const enabled = db.prepare('SELECT id FROM models WHERE model_id = ? AND enabled = 1').get(requestedModel) as { id: number } | undefined;
-    if (enabled) {
-      preferredModel = enabled.id;
-    } else {
-      const disabled = db.prepare('SELECT id FROM models WHERE model_id = ?').get(requestedModel) as { id: number } | undefined;
-      const reason = disabled ? 'is disabled' : 'is not in the catalog';
-      res.status(400).json({
-        error: {
-          message: `Model '${requestedModel}' ${reason}. Use 'auto' (or omit the 'model' field) to auto-route, or call /v1/models for the available list.`,
-          type: 'invalid_request_error',
-          code: 'model_not_found',
-        },
-      });
-      return;
-    }
-  } else {
-    preferredModel = getStickyModel(messages);
+  const pinnedRaw = req.get('X-Cosmox-Key-Id');
+  let pinnedKeyId: number | undefined;
+  if (pinnedRaw !== undefined) {
+    pinnedKeyId = Number(pinnedRaw);
   }
 
-  const pinned=req.get('X-Cosmox-Key-Id');
-  if(pinned!==undefined){
-    const id=Number(pinned);
-    if(!scope || !Number.isSafeInteger(id) || !getDb().prepare(
-      "SELECT 1 FROM api_keys WHERE id=? AND platform=? AND enabled=1 AND status!='invalid'"
-    ).get(id,scope.platform)){
-      res.status(400).json({error:{message:'Selected key unavailable. Choose another key or Auto.'}});
-      return;
-    }
-    scope.keyId=id;
-  }
+  const bypassCache = req.get('X-Cosmox-No-Cache') === 'true' || Boolean(req.get('Cache-Control')?.includes('no-cache'));
+  const forceCache = req.get('X-Cosmox-Cache') === 'true';
+  const useCache = !stream && !bypassCache && (isCacheEnabled() || forceCache);
 
-  // Retry loop: on 429/rate limit, skip that model+key and try the next one
-  const skipKeys = new Set<string>();
-  let lastError: any = null;
-  let retryModel: number | undefined;
+  const chatInput: RoutedChatInput = {
+    messages,
+    model: requestedModel,
+    temperature,
+    max_tokens,
+    top_p,
+    tools,
+    tool_choice,
+    parallel_tool_calls,
+    pinnedKeyId,
+    requestId,
+    useCache,
+  };
 
-  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-    let route: RouteResult;
-    try {
-      route = routeRequest(estimatedTotal, skipKeys.size > 0 ? skipKeys : undefined, retryModel ?? preferredModel, scope);
-      if (retryModel && route.modelDbId !== retryModel) recordRateLimitHit(retryModel);
-      retryModel = undefined;
-    } catch (err: any) {
-      if (retryModel) recordRateLimitHit(retryModel);
-      // No more models available
-      if (lastError) {
-        res.status(429).json({
-          error: {
-            message: `${scope ? 'Selected route unavailable' : 'All models rate-limited'}. Last error: ${lastError.message}`,
-            type: 'rate_limit_error',
-          },
-        });
-      } else {
-        res.status(err.status ?? 503).json({
-          error: { message: err.message, type: 'routing_error' },
-        });
-      }
-      return;
-    }
+  if (stream) {
+    let clientAborted = false;
+    res.on('close', () => {
+      if (!res.writableEnded) clientAborted = true;
+    });
 
-    recordRequest(route.platform, route.modelId, route.keyId);
-
-    try {
-      if (stream) {
-        // Lazy header set: pre-stream errors stay retryable (no headers sent yet);
-        // mid-stream errors emit an `error` SSE frame so the client sees a real signal
-        // instead of a silently truncated stream.
-        let totalOutputTokens = 0;
-        let streamStarted = false;
-        try {
-          const gen = route.provider.streamChatCompletion(
-            route.apiKey, messages, route.modelId,
-            { temperature, max_tokens, top_p, tools, tool_choice, parallel_tool_calls },
-          );
-
-          for await (const chunk of gen) {
-            if (!streamStarted) {
-              res.setHeader('Content-Type', 'text/event-stream');
-              res.setHeader('Cache-Control', 'no-cache');
-              res.setHeader('Connection', 'keep-alive');
-              res.setHeader('X-Routed-Via', `${route.platform}/${route.modelId}`);
-              if (attempt > 0) res.setHeader('X-Fallback-Attempts', String(attempt));
-              streamStarted = true;
-            }
-            const text = chunk.choices[0]?.delta?.content ?? '';
-            totalOutputTokens += Math.ceil(text.length / 4);
-            res.write(`data: ${JSON.stringify(chunk)}\n\n`);
-          }
-
-          if (!streamStarted) {
-            // Upstream returned no chunks — emit minimal successful stream.
-            res.setHeader('Content-Type', 'text/event-stream');
-            res.setHeader('X-Routed-Via', `${route.platform}/${route.modelId}`);
-          }
-          res.write('data: [DONE]\n\n');
-          res.end();
-
-          recordTokens(route.platform, route.modelId, route.keyId, estimatedInputTokens + totalOutputTokens);
-          recordSuccess(route.modelDbId);
-          setStickyModel(messages, route.modelDbId);
-          logRequest(route.platform, route.modelId, 'success', estimatedInputTokens, totalOutputTokens, Date.now() - start, null);
-          return;
-        } catch (streamErr: any) {
-          if (streamStarted) {
-            // Mid-stream error — finish the SSE response cleanly instead of leaving
-            // the client hanging or letting Express's default handler take over.
-            // Full upstream message goes to the log; the client sees a generic
-            // message so we don't leak provider internals into a partial stream.
-            console.error(`[Proxy] Mid-stream error from ${route.displayName}:`, streamErr.message);
-            const payload = { error: { message: `Provider error (${route.displayName}): stream interrupted`, type: 'stream_error' } };
-            try { res.write(`data: ${JSON.stringify(payload)}\n\n`); } catch { /* socket gone */ }
-            try { res.write('data: [DONE]\n\n'); res.end(); } catch { /* socket gone */ }
-            logRequest(route.platform, route.modelId, 'error', estimatedInputTokens, totalOutputTokens, Date.now() - start, streamErr.message);
-            return;
-          }
-          // Pre-stream error — bubble to outer retry/502 handler.
-          throw streamErr;
-        }
-      } else {
-        const result = await route.provider.chatCompletion(
-          route.apiKey, messages, route.modelId,
-          { temperature, max_tokens, top_p, tools, tool_choice, parallel_tool_calls },
-        );
-
-        const totalTokens = result.usage?.total_tokens ?? 0;
-        recordTokens(route.platform, route.modelId, route.keyId, totalTokens);
-        recordSuccess(route.modelDbId);
-        setStickyModel(messages, route.modelDbId);
-
+    await executeStreamingChat(chatInput, {
+      isAborted: () => clientAborted || res.writableEnded,
+      onStart: ({ route, attempt }) => {
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Connection', 'keep-alive');
         res.setHeader('X-Routed-Via', `${route.platform}/${route.modelId}`);
         if (attempt > 0) res.setHeader('X-Fallback-Attempts', String(attempt));
-        res.json(result);
-
-        logRequest(
-          route.platform, route.modelId, 'success',
-          result.usage?.prompt_tokens ?? 0,
-          result.usage?.completion_tokens ?? 0,
-          Date.now() - start, null,
-        );
-        return;
-      }
-    } catch (err: any) {
-      const latency = Date.now() - start;
-      logRequest(route.platform, route.modelId, 'error', estimatedInputTokens, 0, latency, err.message);
-
-      if (/API error (403|404|410)\b/.test(err.message)) {
-        getDb().prepare('INSERT OR REPLACE INTO model_checks VALUES(?,?,?,?)')
-          .run(route.keyId,route.modelDbId,err.message.includes('403')?'Denied':'Unavailable',Date.now());
-        if (!scope?.modelId) continue;
-        res.status(502).json({error:{message:'Model access denied or unavailable. Open API keys → Verify models to find a working alternative.',type:'provider_error'}});
-        return;
-      }
-      if (isRetryableError(err)) {
-        // Put this model+key on cooldown and try the next one
-        const skipId = `${route.platform}:${route.modelId}:${route.keyId}`;
-        skipKeys.add(skipId);
-        setCooldown(route.platform, route.modelId, route.keyId, 120_000);
-        // Retry the same model with its next key before penalizing the whole model.
-        if (isQuotaError(err.message)) retryModel = route.modelDbId;
-        else recordRateLimitHit(route.modelDbId);
-        lastError = err;
-        console.log(`[Proxy] ${err.message.slice(0, 60)} from ${route.displayName}, falling back (attempt ${attempt + 1}/${MAX_RETRIES})`);
-        continue;
-      }
-
-      // Non-retryable error (auth, 4xx, etc.): don't retry
-      res.status(502).json({
-        error: {
-          message: `Provider error (${route.displayName}): ${err.message}`,
-          type: 'provider_error',
-        },
-      });
-      return;
-    }
+      },
+      onChunk: (chunk) => {
+        if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+        }
+      },
+      onComplete: () => {
+        if (!res.writableEnded) {
+          res.write('data: [DONE]\n\n');
+          res.end();
+        }
+      },
+      onMidStreamError: (streamErr, { route }) => {
+        console.error(`[Proxy] Mid-stream error from ${route.displayName}:`, streamErr.message);
+        const payload = { error: { message: `Provider error (${route.displayName}): stream interrupted`, type: 'stream_error' } };
+        try { if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`); } catch { /* socket gone */ }
+        try { if (!res.writableEnded) { res.write('data: [DONE]\n\n'); res.end(); } } catch { /* socket gone */ }
+      },
+      onPreStreamFailure: (err) => {
+        res.status(err.status).json({
+          error: {
+            message: err.message,
+            type: err.type,
+            ...(err.code ? { code: err.code } : {}),
+          },
+        });
+      },
+    });
+    return;
   }
 
-  // Exhausted all retries
-  res.status(429).json({
-    error: {
-      message: `All models rate-limited after ${MAX_RETRIES} attempts. Last: ${lastError?.message}`,
-      type: 'rate_limit_error',
-    },
-  });
+  const outcome = await executeNonStreamingChat(chatInput);
+  if (!outcome.ok) {
+    res.status(outcome.status).json({
+      error: {
+        message: outcome.message,
+        type: outcome.type,
+        ...(outcome.code ? { code: outcome.code } : {}),
+      },
+    });
+    return;
+  }
+
+  res.setHeader('X-Routed-Via', `${outcome.routePlatform}/${outcome.routeModel}`);
+  if (outcome.attempt > 0) res.setHeader('X-Fallback-Attempts', String(outcome.attempt));
+  if (useCache) res.setHeader('X-Cache', outcome.cacheHit ? 'HIT' : 'MISS');
+  res.json(outcome.response);
 });
 
-function logRequest(
+export function logRequest(
   platform: string,
   modelId: string,
   status: string,
@@ -511,13 +999,16 @@ function logRequest(
   outputTokens: number,
   latencyMs: number,
   error: string | null,
+  requestId: string | null = null,
+  keyId: number | null = null,
+  attempt = 0,
 ) {
   try {
     const db = getDb();
     db.prepare(`
-      INSERT INTO requests (platform, model_id, status, input_tokens, output_tokens, latency_ms, error)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(platform, modelId, status, inputTokens, outputTokens, latencyMs, error);
+      INSERT INTO requests (platform, model_id, status, input_tokens, output_tokens, latency_ms, error, request_id, key_id, attempt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(platform, modelId, status, inputTokens, outputTokens, latencyMs, error, requestId, keyId, attempt);
   } catch (e) {
     console.error('Failed to log request:', e);
   }
