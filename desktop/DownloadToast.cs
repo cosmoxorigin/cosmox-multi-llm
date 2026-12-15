@@ -23,11 +23,22 @@ sealed class DownloadToast : Panel {
         while(v>=1024 && i<4){v/=1024;i++;}
         return v.ToString("0.#")+" "+units[i];
     }
+    static GraphicsPath Rounded(int width,int height,int radius,int inset) {
+        var shape=new GraphicsPath();
+        int d=2*radius, x=width-d-inset, y=height-d-inset;
+        shape.AddArc(inset,inset,d,d,180,90);
+        shape.AddArc(x,inset,d,d,270,90);
+        shape.AddArc(x,y,d,d,0,90);
+        shape.AddArc(inset,y,d,d,90,90);
+        shape.CloseFigure();
+        return shape;
+    }
     Button MakeButton(string text,int x,int y,int w) {
         var b=new Button {Text=text,Font=bodyFont,FlatStyle=FlatStyle.Flat,BackColor=Color.Transparent,
             Cursor=Cursors.Hand,Bounds=new Rectangle(x,y,w,26),ForeColor=Color.FromArgb(45,42,39)};
         b.FlatAppearance.BorderSize=0;
         b.FlatAppearance.MouseOverBackColor=Color.FromArgb(230,227,222);
+        using(var outline=Rounded(w,26,9,0)) b.Region=new Region(outline);
         Controls.Add(b);
         return b;
     }
@@ -35,18 +46,17 @@ sealed class DownloadToast : Panel {
         op=download;
         DoubleBuffered=true;
         Size=new Size(344,108);
-        using(var shape=new GraphicsPath()){
-            shape.AddArc(0,0,36,36,180,90); shape.AddArc(308,0,36,36,270,90);
-            shape.AddArc(308,72,36,36,0,90); shape.AddArc(0,72,36,36,90,90);
-            shape.CloseFigure(); Region=new Region(shape);
-        }
+        BorderStyle=BorderStyle.None;
+        using(var shape=Rounded(Width,Height,17,0)) Region=new Region(shape);
         name=new Label {Bounds=new Rectangle(60,14,236,25),Font=titleFont,AutoEllipsis=true,UseMnemonic=false,BackColor=Color.Transparent};
         detail=new Label {Bounds=new Rectangle(61,40,265,22),Font=bodyFont,BackColor=Color.Transparent,ForeColor=Color.FromArgb(83,79,74)};
         Controls.Add(name); Controls.Add(detail);
         close=MakeButton("×",300,10,32);
         close.AccessibleName="Dismiss download notification";
         close.Click+=delegate { Dispose(); };
-        action=MakeButton("Cancel",212,74,120);
+        action=MakeButton("Cancel",208,72,120);
+        action.BackColor=Color.FromArgb(235,235,237);
+        action.FlatAppearance.MouseOverBackColor=Color.FromArgb(225,225,228);
         action.Click+=delegate {
             try {
                 if(!done) op.Cancel();
@@ -103,19 +113,25 @@ sealed class DownloadToast : Panel {
     }
     protected override void OnPaintBackground(PaintEventArgs e) {
         var g=e.Graphics; g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var glass=new LinearGradientBrush(ClientRectangle,Color.White,Color.FromArgb(235,229,222),35f))
-            g.FillRectangle(glass,ClientRectangle);
-        using(var pen=new Pen(Color.FromArgb(212,206,199),2)){
-            g.DrawLine(pen,20,66,324,66);
-            pen.Color=Color.FromArgb(46,44,40);
-            if(progress<0){ int x=20+(ticks*15)%245; g.DrawLine(pen,x,66,x+58,66); }
-            else if(progress>0) g.DrawLine(pen,20,66,20+(float)progress*304,66);
-            g.FillEllipse(Brushes.White,15,16,36,36);
-            g.DrawEllipse(pen,15,16,36,36);
-            if(saved) g.DrawLines(pen,new[]{new Point(25,34),new Point(31,40),new Point(41,28)});
-            else {g.DrawLine(pen,33,25,33,41);g.DrawLines(pen,new[]{new Point(26,34),new Point(33,41),new Point(40,34)});}
+        g.Clear(Color.White);
+        using(var edge=Rounded(Width,Height,16,1))
+        using(var outline=new Pen(Color.FromArgb(218,218,221),1f))g.DrawPath(outline,edge);
+        using(var pen=new Pen(Color.FromArgb(229,229,231),2f)){
+            pen.StartCap=pen.EndCap=LineCap.Round;
+            pen.LineJoin=LineJoin.Round;
+            if(!done){
+                g.DrawLine(pen,18,64,326,64);
+                pen.Color=Color.FromArgb(60,60,64);
+                if(progress<0){int x=18+(ticks*15)%248;g.DrawLine(pen,x,64,x+58,64);}
+                else if(progress>0)g.DrawLine(pen,18,64,18+(float)progress*308,64);
+            }
+            using(var tint=new SolidBrush(saved?Color.FromArgb(227,246,238):Color.FromArgb(243,243,245)))
+                g.FillEllipse(tint,14,15,36,36);
+            pen.Color=saved?Color.FromArgb(15,123,82):Color.FromArgb(57,57,60);
+            if(saved)g.DrawLines(pen,new[]{new Point(24,33),new Point(30,39),new Point(40,27)});
+            else {g.DrawLine(pen,32,25,32,41);g.DrawLines(pen,new[]{new Point(25,34),new Point(32,41),new Point(39,34)});}
         }
-        g.DrawString("Downloads",bodyFont,Brushes.DimGray,18,80);
+        TextRenderer.DrawText(g,"Downloads",bodyFont,new Point(15,77),Color.DimGray);
     }
     protected override void Dispose(bool disposing) {
         if(disposing){refresh.Dispose();titleFont.Dispose();bodyFont.Dispose();}

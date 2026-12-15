@@ -1,3 +1,4 @@
+import { confirmModelTests } from './confirm-model-tests'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -65,14 +66,7 @@ export function ModelChecks({ keys, saved }: { keys: ApiKey[]; saved?: number })
   const run = useCallback(async (list: Model[], manual = false) => {
     if (!list.length || busy) return
     const allowQuota = manual && list.some(m => !m.free)
-    if (
-      allowQuota &&
-      !window.confirm(
-        'Free pricing is not confirmed for all selected models. Each test sends a short prompt and may use credits. Continue?',
-      )
-    ) {
-      return
-    }
+    if (allowQuota && !await confirmModelTests(list.length, list.filter(m => !m.free).length)) return
     stop.current = false
     setBusy(true)
     say('')

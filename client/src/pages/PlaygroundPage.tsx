@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api'
-import { getPlatformMeta } from '@/lib/platforms'
+import { getPlatformMeta, getGatewayBaseUrl } from '@/lib/platforms'
 import { ModelSelector, type ChatModel } from '@/components/features/playground/model-selector'
 import { ChatBubble } from '@/components/features/playground/chat-bubble'
 import { ChatInput } from '@/components/features/playground/chat-input'
@@ -12,7 +12,7 @@ import { ParamsPanel } from '@/components/features/playground/params-panel'
 import { ViewCodeModal } from '@/components/features/playground/view-code-modal'
 import { useChatHistory } from '@/lib/chat-history-context'
 import type { ChatMessage, ChatMessageContent } from '@/lib/chat-utils'
-import { Mail, Lightbulb, CalendarDays, Braces, ArrowUpRight, Code2, SlidersHorizontal, History, X } from 'lucide-react'
+import { Mail, Lightbulb, CalendarDays, Braces, ArrowUpRight, Code2, SlidersHorizontal, PanelLeft, KeyRound, ChevronDown, Copy, Check, X } from 'lucide-react'
 
 interface ChatRequestPayload {
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: ChatMessageContent }>
@@ -91,6 +91,27 @@ export default function PlaygroundPage() {
   const usable = new Set(health.data?.keys?.filter(k => k.enabled && k.status !== 'invalid').map(k => k.platform))
   const availableModels = (catalog.data ?? []).filter(m =>
     m.enabled && m.fallbackEnabled && m.keyCount > 0 && usable.has(m.platform))
+  const [connectionOpen,setConnectionOpen]=useState(false)
+  const [copied,setCopied]=useState(false)
+  const connection=useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if(!connectionOpen)return
+    const outside=(e:Event)=>{if(!connection.current?.contains(e.target as Node))setConnectionOpen(false)}
+    const escape=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){
+        setConnectionOpen(false)
+        connection.current?.querySelector('button')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown',outside)
+    document.addEventListener('focusin',outside)
+    document.addEventListener('keydown',escape)
+    return ()=>{
+      document.removeEventListener('pointerdown',outside)
+      document.removeEventListener('focusin',outside)
+      document.removeEventListener('keydown',escape)
+    }
+  },[connectionOpen])
   const [chatKey,setChatKey]=useState('auto')
   const [autoTest,setAutoTest]=useState(true)
   const [probe,setProbe]=useState<{route:string;key:string;id:number;attempt:number}|null>(null)
@@ -376,43 +397,54 @@ export default function PlaygroundPage() {
             <ModelSelector
               value={selectedModel}
               onChange={route=>chooseRoute(route,route.split('::')[0]===provider?chatKey:'auto')}
-              keyControl={provider!=='auto'&&<label>API key
+              keyControl={<div className="connection-control" ref={connection}>
+                <button type="button" className="connection-trigger" aria-expanded={connectionOpen} aria-label="API key and connection"
+                  title={(result||'API key and connection')+(autoTest?' · Auto-test uses quota and may cost credits':'')}
+                  onClick={()=>setConnectionOpen(!connectionOpen)}>
+                  <KeyRound size={16}/>
+                  <span>{chatKey==='auto'?'Auto key':'Key #'+chatKey}</span>
+                  {result&&<i aria-hidden data-state={result.startsWith('Verified')?'ok':result==='Testing…'?'busy':'warn'}/>}
+                  <ChevronDown size={14}/>
+                </button>
+                {connectionOpen&&<section className="connection-pop" aria-label="Connection options">
+                  <div className="connection-head"><strong>Connection</strong><Link to="/keys">Manage keys</Link></div>
+                  {provider==='auto'?<p>Select a provider to choose a key.</p>:<label>API key
                 <select aria-label="Chat API key" value={chatKey} disabled={loading} onChange={e=>chooseRoute(selectedModel,e.target.value)}>
                   <option value="auto">Auto · failover</option>
                   {chatKey!=='auto'&&!options.some(k=>String(k.id)===chatKey)&&<option disabled value={chatKey}>Unavailable</option>}
                   {options.map((k,i)=><option key={k.id} value={k.id}>{i?'Backup '+i:'Primary'} · {k.label||k.maskedKey} #{k.id}</option>)}
                 </select>
               </label>}
+                  {provider!=='auto'&&<p>{chatKey==='auto'?'Automatically switches keys when a limit is reached.':'Only this key will be used for this chat request.'}</p>}
+                  <label className="probe-switch">Auto-test models<input type="checkbox" checked={autoTest} onChange={e=>{setAutoTest(e.target.checked);chooseRoute(selectedModel,chatKey,e.target.checked)}}/></label>
+                  <p>Changing a model or key runs a short test when enabled. Tests use quota and may cost credits.</p>
+                  {model&&model!=='auto'&&<div className="connection-test">
+                    <span>{result||'Not tested'}</span>
+                    <button type="button" disabled={result==='Testing…'||loading} onClick={()=>chooseRoute(selectedModel,chatKey,true)}>Test now</button>
+                  </div>}
+                  <button type="button" className="endpoint-copy" aria-label="Copy Gateway Endpoint URL" onClick={async()=>{
+                    await navigator.clipboard.writeText(getGatewayBaseUrl())
+                    setCopied(true);setTimeout(()=>setCopied(false),1800)
+                  }}><span>{copied?'Copied':getGatewayBaseUrl()}</span>{copied?<Check size={15}/>:<Copy size={15}/>}</button>
+                </section>}
+              </div>}
               availableModels={availableModels}
               providers={providers}
               loading={loading || catalog.isPending || health.isPending}
             />
-            {provider!=='auto'&&<div className="probe-line">
-              <label><input type="checkbox" checked={autoTest} onChange={e=>{setAutoTest(e.target.checked);chooseRoute(selectedModel,chatKey,e.target.checked)}}/> Auto-test · uses quota, may cost credits</label>
-              {chatKey!=='auto'&&<span>Selected key only</span>}
-              <span role="status" data-good={result.startsWith('Verified')}>{result||(!model||model==='auto'?'Choose a model to test':'')}</span>
-              {model&&model!=='auto'&&<button type="button" disabled={result==='Testing…'||loading} onClick={()=>chooseRoute(selectedModel,chatKey,true)}>Test now</button>}
-            </div>}
+            <span className="sr-only" role="status">{result}</span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              onClick={toggleSidebar}
-              className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 border rounded-xl text-xs font-bold transition-all active:scale-95 shadow-xs cursor-pointer h-[36px] ${
-                !sidebarCollapsed
-                  ? 'bg-indigo-50 text-indigo-700 border-indigo-500/20'
-                  : 'bg-white text-slate-600 hover:text-slate-900 border-slate-200'
-              }`}
-              title="Toggle Left Chat Sidebar"
-            >
-              <History className="size-3.5 shrink-0" />
-              <span className="hidden xl:inline">History</span>
+          <div className="chat-actions">
+            <button onClick={toggleSidebar} className="hidden lg:flex"
+              title={sidebarCollapsed?'Show chat history':'Hide chat history'} aria-label="Toggle chat history">
+              <PanelLeft size={18}/>
             </button>
 
             <button
               onClick={() => setShowCode(true)}
               className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 hover:border-slate-300 rounded-xl text-xs font-bold transition-all active:scale-95 shadow-xs cursor-pointer h-[36px]"
-              title="View Integration Code"
+              aria-label="View code" title="View integration code"
             >
               <Code2 className="size-3.5 shrink-0" />
               <span className="hidden sm:inline">View Code</span>
@@ -427,7 +459,7 @@ export default function PlaygroundPage() {
                   ? 'xl:bg-indigo-50 xl:text-indigo-700 xl:border-indigo-500/20 bg-white text-slate-600 border-slate-200'
                   : 'bg-white text-slate-600 hover:text-slate-900 border-slate-200'
               }`}
-              title="Toggle Parameters Panel"
+              aria-label="Chat settings" title="Chat settings"
               aria-expanded={isXlViewport ? showDesktopParams : showDrawerParams}
             >
               <SlidersHorizontal className="size-3.5 shrink-0" />

@@ -41,6 +41,30 @@ sealed class Workspace : Form {
         if(Uri.TryCreate(value,UriKind.Absolute,out dest) && (dest.Scheme=="https" || dest.Scheme=="http"))
             try { Process.Start(dest.AbsoluteUri); } catch(Exception) {}
     }
+    bool confirmingTests;
+    bool ConfirmTests(int count, int unknown) {
+        using(var dialog=new Form {
+            Text="Cosmox Multi LLM",Icon=Icon,StartPosition=FormStartPosition.CenterParent,
+            AutoScaleMode=AutoScaleMode.Dpi,FormBorderStyle=FormBorderStyle.FixedDialog,
+            MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false,BackColor=Color.White,
+            Font=new Font("Segoe UI",10),ClientSize=new Size(440,222)
+        }){
+            var title=new Label {Text="Test "+count+(count==1?" model?":" models?"),Font=new Font("Segoe UI Semibold",16),
+                ForeColor=Color.FromArgb(30,30,32),Bounds=new Rectangle(22,20,395,38)};
+            var description=new Label {Text="Each model receives one short prompt. Free pricing is unconfirmed for "+unknown+
+                (unknown==1?" model.":" models.")+" Your provider may charge credits for these tests.",
+                ForeColor=Color.FromArgb(68,68,72),Bounds=new Rectangle(24,68,392,79)};
+            var footer=new Panel {Dock=DockStyle.Bottom,Height=68,BackColor=Color.FromArgb(247,247,248)};
+            var cancel=new Button {Text="Cancel",Bounds=new Rectangle(179,15,106,37),DialogResult=DialogResult.Cancel,FlatStyle=FlatStyle.System,TabIndex=0};
+            var run=new Button {Text=count==1?"Run test":"Run tests",Bounds=new Rectangle(295,15,122,37),DialogResult=DialogResult.OK,FlatStyle=FlatStyle.System,TabIndex=1};
+            footer.Controls.AddRange(new Control[]{cancel,run});
+            dialog.Controls.AddRange(new Control[]{title,description,footer});
+            dialog.CancelButton=cancel;
+            dialog.AcceptButton=cancel;
+            dialog.Shown+=delegate{cancel.Focus();};
+            return dialog.ShowDialog(this)==DialogResult.OK;
+        }
+    }
     async void LoadWorkspace(object sender,EventArgs args) {
         try {
             await (warmup ?? InitializeView());
@@ -54,9 +78,24 @@ sealed class Workspace : Form {
             };
             Updates.AvailabilityChanged+=notify;
             FormClosed+=delegate { Updates.AvailabilityChanged-=notify; };
-            await core.AddScriptToExecuteOnDocumentCreatedAsync("if(window===window.top)window.cosmoxVersion='"+Updates.Current+"';");
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("if(window===window.top)window.cosmoxTestDialog=true;if(window===window.top)window.cosmoxVersion='"+Updates.Current+"';");
             core.WebMessageReceived+=(senderView,msg)=>{
                 if(!msg.Source.StartsWith(url,StringComparison.OrdinalIgnoreCase))return;
+                var request=System.Text.RegularExpressions.Regex.Match(msg.WebMessageAsJson,"^\"confirm-tests:([a-f0-9-]{36}):([0-9]{1,6}):([0-9]{1,6})\"$");
+                if(request.Success){
+                    int count=int.Parse(request.Groups[2].Value), unknown=int.Parse(request.Groups[3].Value);
+                    string reply="tests-result:"+request.Groups[1].Value+":";
+                    if(confirmingTests || unknown<1 || count<unknown){core.PostWebMessageAsString(reply+"cancel");return;}
+                    confirmingTests=true;
+                    BeginInvoke(new Action(delegate{
+                        try {
+                            if(IsDisposed || view.IsDisposed)return;
+                            bool accepted=ConfirmTests(count,unknown);
+                            if(!IsDisposed && !view.IsDisposed)core.PostWebMessageAsString(reply+(accepted?"run":"cancel"));
+                        } finally {confirmingTests=false;}
+                    }));
+                    return;
+                }
                 if(msg.WebMessageAsJson=="\"update-status\""){notify();return;}
                 if(msg.WebMessageAsJson!="\"check-updates\"")return;
                 BeginInvoke(new Action(async delegate {

@@ -1,236 +1,92 @@
-import { UpdateIcon } from './update-icon'
-import { TokenUsage } from './token-usage'
+import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-
-  Key,
-  Shuffle,
-  BarChart3,
-  Layers,
-  BookOpen,
-  Activity,
-  Plus,
-  MessageSquare,
-  Trash2,
-  PanelLeftClose,
-  Database,
-  type LucideIcon,
+  Activity, BarChart3, BookOpen, ChevronDown, Ellipsis, KeyRound, Layers,
+  MessageSquare, PanelLeftClose, Search, Shuffle, SquarePen, Trash2, X,
 } from 'lucide-react'
 import { useChatHistory } from '@/lib/chat-history-context'
-import { groupThreadsByDate } from '@/lib/chat-utils'
 import { apiFetch } from '@/lib/api'
+import { UpdateIcon } from './update-icon'
+import { TokenUsage } from './token-usage'
+
+const links = [
+  ['/studio', 'Studio', Layers],
+  ['/keys', 'API keys', KeyRound],
+  ['/fallback', 'Model routing', Shuffle],
+  ['/analytics', 'Usage', BarChart3],
+  ['/logs', 'Request logs', Activity],
+  ['/docs', 'Documentation', BookOpen],
+] as const
 
 export function Sidebar() {
-  const {
-    threads,
-    activeThreadId,
-    sidebarCollapsed,
-    toggleSidebar,
-    selectThread,
-    newChat,
-    deleteThread,
-  } = useChatHistory()
-
-  const location = useLocation()
-
-  const { data: healthData } = useQuery<{ dbSize?: string }>({
-    queryKey: ['health'],
-    queryFn: () => apiFetch('/api/health'),
-    refetchInterval: 15000,
+  const { threads, activeThreadId, sidebarCollapsed, toggleSidebar, selectThread, newChat, deleteThread } = useChatHistory()
+  const { pathname } = useLocation()
+  const [search, setSearch] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [menu, setMenu] = useState<string | null>(null)
+  const [history, setHistory] = useState(true)
+  const health = useQuery<{ dbSize?: string }>({
+    queryKey: ['health'], queryFn: () => apiFetch('/api/health'), refetchInterval: 15000,
   })
-
-  const grouped = groupThreadsByDate(threads)
-  const hasHistory = threads.length > 0
-
-  return (
-    <aside inert={sidebarCollapsed}
-      className={`rail w-[244px] h-dvh fixed top-0 hidden lg:flex flex-col bg-white/90 backdrop-blur-md border-r border-indigo-500/10 shadow-[2px_0_40px_rgba(99,102,241,0.015)] z-30 transition-all duration-300 ease-out select-none ${
-        sidebarCollapsed ? 'left-[-244px] opacity-0 pointer-events-none' : 'left-0'
-      }`}
-    >
-      {/* Brand Header with Sparkle & Collapse Trigger */}
-      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0 select-none">
-        <div className="flex items-center gap-2.5">
-          <img src={import.meta.env.BASE_URL + "orbit.svg"} width="34" alt="" />
-          <strong className="brand">Cosmox Multi LLM</strong>
-        </div>
-        <button
-          onClick={toggleSidebar}
-          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-all cursor-pointer"
-          title="Collapse Sidebar"
-          aria-label="Collapse Sidebar"
-        >
-          <PanelLeftClose className="size-4" />
-        </button>
-      </div>
-
-      {/* Main Body: New chat & Chat History Threads List */}
-      <div className="flex-1 min-h-0 flex flex-col p-3 space-y-2.5">
-        <button
-          onClick={newChat}
-          className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-600 hover:from-indigo-500 hover:via-purple-500 hover:to-violet-500 hover:shadow-md active:scale-95 transition-all text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm shadow-indigo-500/10 cursor-pointer shrink-0 h-10 new-chat"
-        >
-          <Plus className="size-4" />
-          <span>New chat</span>
-        </button>
-
-        <nav className="space-y-0.5">
-          <SidebarNavItem to="/playground" icon={MessageSquare} activeColor="text-indigo-600">
-            Chat
-          </SidebarNavItem>
-          <SidebarNavItem to="/studio" icon={Layers} activeColor="text-indigo-600">
-            Studio
-          </SidebarNavItem>
-          <SidebarNavItem to="/keys" icon={Key} activeColor="text-purple-600">
-            API keys
-          </SidebarNavItem>
-          <SidebarNavItem to="/fallback" icon={Shuffle} activeColor="text-emerald-600">
-            Model routing
-          </SidebarNavItem>
-          <SidebarNavItem to="/analytics" icon={BarChart3} activeColor="text-pink-600">
-            Usage
-          </SidebarNavItem>
-          <SidebarNavItem to="/logs" icon={Activity} activeColor="text-amber-600">
-            Request logs
-          </SidebarNavItem>
-          <SidebarNavItem to="/docs" icon={BookOpen} activeColor="text-amber-600">
-            Documentation
-          </SidebarNavItem>
-        </nav>
-        <h2 className="recents">Recent chats</h2>
-        <div className="threads flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar select-none">
-          {!hasHistory ? (
-            <div className="no-chats text-center py-6 text-[11px] font-semibold text-slate-400 leading-relaxed px-2.5 bg-slate-50/50 border border-dashed border-slate-200/80 rounded-xl">
-              No chats yet
-            </div>
-          ) : (
-            Object.keys(grouped).map((groupName) => {
-              const list = grouped[groupName]
-              if (list.length === 0) return null
-
-              return (
-                <div key={groupName} className="space-y-0.5">
-                  <h4 className="text-[9px] font-bold uppercase tracking-wider text-slate-400 px-2 py-0.5">
-                    {groupName}
-                  </h4>
-
-                  {list.map((thread) => {
-                    const isActive = thread.id === activeThreadId
-                    const isPlaygroundActive = location.pathname === '/playground'
-
-                    return (
-                      <div
-                        key={thread.id}
-                        onClick={() => selectThread(thread.id)}
-                        className={`group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl cursor-pointer transition-all border relative overflow-hidden ${
-                          isActive && isPlaygroundActive
-                            ? 'bg-indigo-50 text-indigo-700 border-indigo-500/15 shadow-xs font-semibold pl-3.5'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 border-transparent'
-                        }`}
-                      >
-                        {isActive && isPlaygroundActive && (
-                          <div className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-indigo-500" />
-                        )}
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <MessageSquare
-                            className={`size-3.5 shrink-0 ${
-                              isActive && isPlaygroundActive ? 'text-indigo-500' : 'text-slate-400 group-hover:text-slate-500'
-                            }`}
-                          />
-                          <span className="text-xs truncate font-medium" title={thread.title}>
-                            {thread.title}
-                          </span>
-                        </div>
-
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            deleteThread(thread.id)
-                          }}
-                          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 hover:bg-slate-200 hover:text-rose-600 rounded-lg transition-all shrink-0 cursor-pointer"
-                          title="Delete Chat"
-                          aria-label={`Delete ${thread.title}`}
-                        >
-                          <Trash2 className="size-3" />
-                        </button>
-                      </div>
-                    )
-                  })}
-                </div>
-              )
-            })
-          )}
-        </div>
-      </div>
-
-      <TokenUsage />
-      {/* Gateway status */}
-      <div className="p-3 border-t border-slate-100 bg-slate-50/30 space-y-2 shrink-0 select-none">
-
-
-        {/* Compact Combined Status Bar */}
-        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-100 bg-white/85 shadow-xs relative overflow-hidden pl-3.5 select-none">
-          <div className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-emerald-500" />
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="relative flex size-2 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-            </span>
-            <span className="text-[10px] font-bold text-slate-600 tracking-wide uppercase truncate">
-              {healthData ? 'Gateway online' : 'Checking…'}
-            </span>
-          </div>
-          <span
-            className="flex items-center gap-1 bg-indigo-50 border border-indigo-500/15 text-indigo-700 px-1.5 py-0.5 rounded-md font-mono text-[10px] font-bold shrink-0"
-            title="Database Storage Footprint"
-          >
-            <Database className="size-2.5 text-indigo-500" />
-            {healthData?.dbSize || '...'}
-          </span>
-          <UpdateIcon />
-
-        </div>
-      </div>
-    </aside>
-  )
-}
-
-function SidebarNavItem({
-  to,
-  children,
-  icon: Icon,
-  activeColor = 'text-indigo-600',
-}: {
-  to: string
-  children: React.ReactNode
-  icon: LucideIcon
-  activeColor?: string
-}) {
-  return (
-    <NavLink
-      to={to}
-      className={({ isActive }) =>
-        `group flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-bold transition-all border cursor-pointer relative overflow-hidden ${
-          isActive
-            ? 'bg-indigo-50/90 text-indigo-700 border-indigo-500/15 shadow-xs pl-3.5'
-            : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/60 border-transparent'
-        }`
+  const term = search?.trim().toLowerCase()
+  const results = term ? threads.filter(t => t.title.toLowerCase().includes(term) ||
+    t.messages.some(({content}) => typeof content === 'string'
+      ? content.toLowerCase().includes(term)
+      : content.some(part => part.type === 'text' && part.text.toLowerCase().includes(term)))) : threads
+  const openSearch = () => { setSearch(''); setHistory(true); setMenu(null) }
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && window.matchMedia('(min-width:1024px)').matches) {
+        e.preventDefault()
+        if (sidebarCollapsed) toggleSidebar()
+        openSearch()
       }
-    >
-      {({ isActive }) => (
-        <>
-          {isActive && (
-            <div className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-indigo-500" />
-          )}
-          <Icon
-            className={`size-3.5 shrink-0 transition-colors ${
-              isActive ? activeColor : 'text-slate-400 group-hover:text-slate-600'
-            }`}
-          />
-          <span>{children}</span>
-        </>
-      )}
-    </NavLink>
-  )
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [sidebarCollapsed,toggleSidebar])
+
+  return <aside inert={sidebarCollapsed} aria-label="Workspace" className={'rail chat-rail h-dvh fixed top-0 hidden lg:flex flex-col z-30 '+(sidebarCollapsed?'is-closed':'')}
+    onKeyDown={e=>{if(e.key==='Escape'){setMenu(null);setSearch(null)}}}>
+    <header>
+      <img src={import.meta.env.BASE_URL+'orbit.svg'} width="29" alt=""/>
+      <strong>Cosmox Multi LLM</strong>
+      <button aria-label="Collapse Sidebar" title="Collapse sidebar" onClick={toggleSidebar}><PanelLeftClose size={18}/></button>
+    </header>
+    <section className="rail-scroll">
+      <nav aria-label="Workspace tools">
+        <button onClick={()=>{setSearch(null);newChat()}}><SquarePen/>New chat</button>
+        {search===null ? <button onClick={openSearch}><Search/>Search chats<kbd>Ctrl K</kbd></button> :
+          <div className="rail-search"><Search/><input autoFocus type="text" aria-label="Search chats" placeholder="Search chats" value={search}
+            onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&results.length){selectThread(results[0].id);setSearch(null)}}}/>
+            <button aria-label="Close search" onClick={()=>setSearch(null)}><X size={15}/></button></div>}
+        {search===null && <>
+          {pathname!=='/playground'&&<NavLink to="/playground"><MessageSquare/>Chat</NavLink>}
+          {links.map(([path,title,Icon],i)=>i<2 || expanded || pathname===path ?
+            <NavLink key={path} to={path}><Icon/>{title}</NavLink>:null)}
+          <button onClick={()=>setExpanded(!expanded)} aria-expanded={expanded}><Ellipsis/>{expanded?'Show less':'More tools'}</button>
+        </>}
+      </nav>
+      <button className="rail-heading" onClick={()=>setHistory(!history)} aria-expanded={history}>
+        {search===null?'Your chats':'Search results'}<ChevronDown size={14}/>
+      </button>
+      {history && <section aria-label="Conversations">
+        {!results.length && <p>{term?'No matching chats':'No chats yet'}</p>}
+        {results.map(t=><div className="rail-thread" key={t.id}
+          onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setMenu(null)}}>
+          <button className="rail-title" title={t.title} aria-current={activeThreadId===t.id&&pathname==='/playground'?'page':undefined}
+            onClick={()=>{selectThread(t.id);setSearch(null);setMenu(null)}}>{t.title}</button>
+          <button className="rail-actions" aria-label={'Options for '+t.title} aria-expanded={menu===t.id}
+            onClick={()=>setMenu(menu===t.id?null:t.id)}><Ellipsis size={17}/></button>
+          {menu===t.id&&<button className="rail-delete" onClick={()=>{if(window.confirm('Delete this chat?'))deleteThread(t.id);setMenu(null)}}><Trash2 size={15}/>Delete chat</button>}
+        </div>)}
+      </section>}
+    </section>
+    <footer>
+      <TokenUsage/>
+      <section className="rail-health"><i data-online={!!health.data&&!health.isError}/>{health.isError?'Offline':health.data?'Gateway online':'Checking…'}
+        <span title="Database size">{health.data?.dbSize}</span><UpdateIcon/></section>
+    </footer>
+  </aside>
 }
