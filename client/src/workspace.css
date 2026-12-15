@@ -4,14 +4,14 @@
   --color-indigo-700:#005bb7;
   --color-indigo-50:#edf5ff;
   --color-slate-800:#1d1d1f;
-  --color-slate-500:#616166;
+  --color-slate-500:#45454c;
   --card:white;
   --border:#e5e5e7;
 }
-.workspace {--color-slate-900:#1d1d1f;--color-slate-700:#39393d;--color-slate-600:#55555a;--color-slate-400:#6b6b70;--color-slate-200:#dedee2;--color-slate-100:#efeff1;--color-slate-50:#f5f5f7;background:#ffffff;letter-spacing:-.018em}
+.workspace {--color-slate-900:#1d1d1f;--color-slate-700:#39393d;--color-slate-600:#55555a;--color-slate-400:#53535b;--color-slate-200:#dedee2;--color-slate-100:#efeff1;--color-slate-50:#f5f5f7;background:#ffffff;letter-spacing:normal}
 .workspace .font-semibold {font-weight:500}
 .workspace :is(.font-bold,.font-extrabold,.font-black,h1,h2,h3,h4) {font-weight:500}
-.workspace :is(button,a,input,select) {letter-spacing:-.015em}
+.workspace :is(button,a,input,select) {letter-spacing:normal}
 .workspace :is(button,a):focus-visible {outline:3px solid #739bff;outline-offset:2px}
 .workspace button.bg-gradient-to-r,.workspace button.bg-gradient-to-tr {background:var(--accent-blue)}
 .workspace button.bg-gradient-to-r:hover {background:#0055ad}
@@ -20,7 +20,7 @@
 .brand {font-size:15px;letter-spacing:-.045em;font-weight:500;white-space:nowrap}
 .rail>div:first-child button {color:#626267}
 .rail>div:first-child button:hover {background:#e9e9ec}
-.rail>div:nth-child(2) {padding:18px 14px;min-height:512px}
+.rail>div:nth-child(2) {padding:18px 14px;min-height:445px}
 .rail .new-chat.bg-gradient-to-r {background:#1d1d1f;border-radius:24px;box-shadow:none;font-size:14px;height:42px;margin-bottom:20px}
 .rail nav {display:grid;gap:4px}
 .rail nav a {color:#38383d;min-height:42px;gap:13px;font-weight:500;font-size:14px;margin:0}
@@ -94,7 +94,7 @@
 .surface .glass-card {box-shadow:none;border-color:#e6e6e9;border-radius:20px}
 .workspace .chat-tools button {border-radius:20px}
 .workspace .starters button:hover {background:#eeeef1;border-color:transparent;box-shadow:none}
-.workspace .welcome [role=status] {color:#636368}
+.workspace .welcome [role=status] {color:#484850}
 
 .workspace .glass-card > .absolute.left-0.w-1, .workspace .glass-card > .absolute.left-0.rounded-r-lg {display:none}
 .workspace .glass-card .bg-clip-text.text-transparent {background:none;color:#1d1d1f}
@@ -166,7 +166,7 @@
 .starters span:first-of-type {margin-bottom:4px}
 .starters span:last-child {line-height:1.55}
 @media(max-height:780px){
-  .rail>div:nth-child(2){min-height:456px;padding-block:12px}
+  .rail>div:nth-child(2){min-height:390px;padding-block:12px}
   .rail nav a {min-height:37px}
   .rail .new-chat.bg-gradient-to-r {margin-bottom:10px}
   .rail .recents {padding-top:14px;margin-top:8px}
@@ -190,9 +190,9 @@
 
 /* Scale the dashboard and its portalled controls together on desktop. */
 @media screen and (min-width: 1024px) {
-  body { zoom: 80% }
-  .workspace.h-dvh, .rail.h-dvh { height: 125dvh }
-  .workspace.min-h-dvh { min-height: 125dvh }
+  body { zoom: 90% }
+  .workspace.h-dvh, .rail.h-dvh { height: calc(100dvh / .9) }
+  .workspace.min-h-dvh { min-height: calc(100dvh / .9) }
 }
 .free-sidebar{display:block;flex-shrink:0;margin:6px 15px 0;padding:8px 11px;background:#f0eeea;border-radius:12px;font-size:12px;color:#35322e}
 .free-sidebar span{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
@@ -202,3 +202,26 @@
 .free-row form{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px}
 .studio .free-row input[type=checkbox]{width:auto}
 .studio .free-row input[type=number]{max-width:230px}
+.workspace .rail nav a,.workspace .chat-tools button,.workspace .route-picker select,.workspace .starters span:first-of-type{font-size:15px}
+.workspace .route-picker label,.workspace .starters span:last-child,.workspace .token-usage,.workspace .rail .recents{font-size:14px;color:#414148}
+.workspace .free-sidebar,.workspace .free-sidebar small,.workspace .rail>div:last-child span{font-size:13px}
+.workspace .studio{font-size:17px;max-width:1240px}
+.workspace .studio :is(button,nav a,table,small){font-size:15px}
+.workspace .studio :is(p,small){color:#45454c}
+.workspace .studio :is(input,textarea,select){max-width:100%;min-width:0}
+.workspace .studio :is(input,textarea)::placeholder,.workspace .composer textarea::placeholder{color:#555862;opacity:1}
+.workspace .studio .answers{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:800px){
+ .workspace .studio .answers{grid-template-columns:minmax(0,1fr)}
+ .workspace .studio{font-size:16px}
+ .workspace .studio :is(button,nav a,table,small){font-size:14px}
+ .workspace .studio .actions>*{max-width:100%;min-width:0}
+ .workspace .chat-tools button{font-size:13px}
+ .workspace .route-picker select,.workspace .composer textarea{font-size:16px}
+}
+@media(max-height:740px) and (min-width:1024px){
+ .rail>div:first-child{padding-block:10px}
+ .rail>div:nth-child(2){min-height:335px;padding-block:6px}
+ .workspace .rail nav a{min-height:34px;padding-block:5px}
+ .workspace .rail .recents{padding-top:6px;margin-top:4px}
+}
