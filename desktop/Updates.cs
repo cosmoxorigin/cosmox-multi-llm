@@ -47,14 +47,16 @@ static class Updates {
     static bool Enabled {get{return Convert.ToInt32(Registry.GetValue(Prefs,"Automatic",1)??1)!=0;}}
     public static void Attach(ContextMenuStrip menu){
         menu.Items.Add("Check for updates...   v"+Current,null,delegate { Check(true); });
-        var option=new ToolStripMenuItem("Check daily for updates"){Checked=Enabled,CheckOnClick=true};
+        var option=new ToolStripMenuItem("Also check daily while running"){Checked=Enabled,CheckOnClick=true};
         option.CheckedChanged+=delegate{Registry.SetValue(Prefs,"Automatic",option.Checked?1:0);};
         menu.Items.Add(option);
-        clock=new Timer{Interval=15000};
+        bool startup=true;
+        clock=new Timer{Interval=7000};
         clock.Tick+=delegate{
             clock.Interval=3600000;
             long last=Convert.ToInt64(Registry.GetValue(Prefs,"LastCheck",0L));
-            if(Enabled && DateTime.UtcNow.Ticks-last>=TimeSpan.TicksPerDay) Check(false);
+            if(startup || (Enabled && DateTime.UtcNow.Ticks-last>=TimeSpan.TicksPerDay)) Check(false);
+            startup=false;
         };
         clock.Start();
     }
@@ -113,49 +115,112 @@ static class Updates {
         }catch(Exception ex){if(manual)Notice("Update unavailable. "+ex.Message);}
         finally{busy=false;}
     }
+    static string Highlights(string body){
+        var items=new System.Collections.Generic.List<string>();
+        bool section=false;
+        foreach(string raw in (body??"").Split('\n')){
+            string line=raw.Trim();
+            if(line.StartsWith("#")){
+                if(section && items.Count>0)break;
+                section=Regex.IsMatch(line,"highlights|what.s new|changes|improvements|fixes",RegexOptions.IgnoreCase);
+                continue;
+            }
+            if(!Regex.IsMatch(line,@"^[-*+] ") || Regex.IsMatch(line,@"(?i)sha-?256|\.exe|\.sig|https?://"))continue;
+            line=Regex.Replace(line.Substring(2),@"[*_#\x60]","").Trim();
+            if(line.Length>0)items.Add("\u2022  "+line);
+            if(items.Count==4)break;
+        }
+        return items.Count==0?"A newer stable version of Cosmox Multi LLM is available.":string.Join("\r\n\r\n",items);
+    }
     static void Offer(WebClient web,Release release,string name){
         long size=Array.Find(release.assets,a=>a.name==name).size;
-        using(var dialog=new Form{Text="Cosmox Multi LLM",ClientSize=new Size(460,335),BackColor=Color.FromArgb(248,247,244),
+        using(var dialog=new Form{Text="Cosmox Multi LLM",ClientSize=new Size(500,410),BackColor=Color.FromArgb(249,248,246),
             FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterScreen,MaximizeBox=false,MinimizeBox=false,
             Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Font=new Font("Segoe UI",10)}){
-            var title=new Label{Text="Update available   "+release.tag_name,Bounds=new Rectangle(22,16,410,38),Font=new Font("Segoe UI Semibold",16)};
-            var info=new Label{Text="Installed "+Current+"    /    "+(size/1048576d).ToString("0.0")+" MB",Bounds=new Rectangle(24,58,415,26)};
-            var notes=new TextBox{Text=release.body??"No release notes.",ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Vertical,Bounds=new Rectangle(25,92,410,133),BackColor=Color.White,BorderStyle=BorderStyle.None};
-            var bar=new ProgressBar{Bounds=new Rectangle(25,243,410,6)};
-            var later=new Button{Text="Remind me later",Bounds=new Rectangle(23,272,155,40)};
-            var go=new Button{Text="Update && restart",BackColor=Color.FromArgb(35,34,32),ForeColor=Color.White,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(260,272,175,40)};
-            info.Text+="    /    Save your work first";
-            dialog.Controls.AddRange(new Control[]{title,info,notes,bar,later,go});
+            var ink=Color.FromArgb(35,34,32);
+            var muted=Color.FromArgb(91,87,83);
+            var logo=new PictureBox{Bounds=new Rectangle(28,25,48,48),Image=dialog.Icon.ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom};
+            var title=new Label{Text="Update available",Bounds=new Rectangle(90,17,380,36),Font=new Font("Segoe UI Semibold",16),ForeColor=ink};
+            var info=new Label{Text="v"+Current+"   \u2192   "+release.tag_name+"     \u00b7     "+(size/1048576d).ToString("0.0")+" MB",Bounds=new Rectangle(93,55,380,25),ForeColor=muted};
+            var card=new Panel{Bounds=new Rectangle(26,98,448,149),BackColor=Color.White};
+            var caption=new Label{Text="What's new",Font=new Font("Segoe UI Semibold",11),Bounds=new Rectangle(16,10,400,26)};
+            var notes=new TextBox{Text=Highlights(release.body),ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Vertical,Bounds=new Rectangle(17,42,418,95),ForeColor=muted,BackColor=Color.White,BorderStyle=BorderStyle.None};
+            card.Controls.AddRange(new Control[]{caption,notes});
+            var state=new Label{Text="Preparing download...",Bounds=new Rectangle(26,262,448,43),ForeColor=muted};
+            var track=new Panel{Bounds=new Rectangle(27,310,446,5),BackColor=Color.FromArgb(224,222,217)};
+            var fill=new Panel{Bounds=new Rectangle(0,0,0,5),BackColor=ink};
+            track.Controls.Add(fill);
+            var exit=new Button{Text="Close",Bounds=new Rectangle(26,343,110,42),FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
+            exit.FlatAppearance.BorderColor=Color.LightGray;
+            var go=new Button{Text="Update && restart",BackColor=ink,ForeColor=Color.White,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(274,343,200,42),Cursor=Cursors.Hand,Visible=false};
+            var progress=new Label{Text="Downloading...",Bounds=go.Bounds,BackColor=ink,ForeColor=Color.White,TextAlign=ContentAlignment.MiddleCenter};
+            dialog.Controls.AddRange(new Control[]{logo,title,info,card,state,track,exit,go,progress});
             string dir=Path.Combine(Path.GetTempPath(),"Cosmox-"+Guid.NewGuid().ToString("N"));
             string file=Path.Combine(dir,name);
             string baseUrl="https://github.com/"+Repo+"/releases/download/"+release.tag_name+"/"+name;
-            bool downloading=false,cancel=false;
-            later.Click+=delegate{dialog.Close();};
-            dialog.FormClosing+=(s,e)=>{if(downloading){cancel=true;web.CancelAsync();e.Cancel=true;}};
-            go.Click+=async delegate{
-                go.Enabled=false;
+            bool pending=false,verified=false,cancel=false,installing=false,quit=false;
+            exit.Click+=delegate{quit=verified;dialog.Close();};
+            dialog.FormClosing+=(s,e)=>{
+                if(e.CloseReason!=CloseReason.UserClosing)return;
+                if(pending){quit=true;cancel=true;web.CancelAsync();e.Cancel=true;}
+                else if(verified && !installing)quit=true;
+            };
+            web.DownloadProgressChanged+=(s,e)=>{
+                if(dialog.IsDisposed || e.TotalBytesToReceive==384)return;
+                int percent=(int)Math.Min(100,100d*e.BytesReceived/size);
+                fill.Width=track.Width*percent/100;
+                progress.Text=percent+"%";
+                state.Text="Downloading   "+(e.BytesReceived/1048576d).ToString("0.0")+" / "+(size/1048576d).ToString("0.0")+" MB";
+            };
+            Func<Task> download=async delegate {
+                pending=true; cancel=false; exit.Text="Quit app"; go.Visible=false; progress.Visible=true;
+                progress.Text="Downloading..."; fill.Width=0; state.Text="Connecting to GitHub...";
                 try{
-                    downloading=true; later.Text="Cancel";
                     Directory.CreateDirectory(dir);
                     await web.DownloadFileTaskAsync(baseUrl+".sig",file+".sig");
-                    web.DownloadProgressChanged+=(s,e)=>{bar.Value=Math.Max(0,Math.Min(100,e.ProgressPercentage));info.Text="Downloading "+bar.Value+"%";};
+                    if(cancel)return;
                     await web.DownloadFileTaskAsync(baseUrl,file);
-                    info.Text="Verifying signature...";
-                    if(new FileInfo(file).Length!=size || !await Task.Run(()=>Valid(file)))throw new InvalidDataException("Signature verification failed. Update blocked.");
-                    downloading=false;
-                    if(cancel){dialog.Close();return;}
+                    if(cancel)return;
+                    state.Text="Checking the publisher signature..."; progress.Text="Verifying...";
+                    if(new FileInfo(file).Length!=size || !await Task.Run(()=>Valid(file)))throw new InvalidDataException();
+                    if(cancel)return;
+                    verified=true; fill.Width=track.Width;
+                    title.Text="Update required";
+                    state.Text="Signature verified. Save your work before restarting.\r\nSetup will back up your database and reopen Cosmox.";
+                    exit.Text="Quit app"; go.Text="Update && restart";
+                }catch(Exception ex){
+                    if(cancel)return;
+                    title.Text="Update unavailable";
+                    state.Text=ex is InvalidDataException?"The signature or file size did not match. Installation blocked.":"Download failed. Check your connection and try again.";
+                    go.Text="Retry download"; exit.Text="Close"; fill.Width=0;
+                }finally{
+                    pending=false;
+                    if(!dialog.IsDisposed){
+                        progress.Visible=false;go.Visible=true;
+                        if(cancel)dialog.Close();
+                    }
+                }
+            };
+            dialog.Shown+=async delegate{await download();};
+            go.Click+=async delegate{
+                if(!verified){await download();return;}
+                try{
                     using(var locked=File.OpenRead(file)){
-                        if(!Valid(file))throw new InvalidDataException("Signature changed. Update blocked.");
+                        if(!Valid(file))throw new InvalidDataException();
                         string args="/SILENT /SP- /NORESTART /COSMOXUPDATE=1 /DIR=\""+Application.StartupPath+"\"";
                         Process.Start(new ProcessStartInfo(file,args){UseShellExecute=true});
                     }
-                    dialog.Close();
-                }catch(Exception ex){
-                    downloading=false; dialog.Close();
-                    if(!cancel)Notice("Update stopped. "+ex.Message);
+                    installing=true;dialog.Close();
+                }catch(Exception){
+                    state.Text="Setup could not start. Download and verify the installer again.";
+                    verified=false;go.Text="Retry download";exit.Text="Close";
                 }
             };
             dialog.ShowDialog();
+            if(!installing){
+                try{ File.Delete(file);File.Delete(file+".sig");Directory.Delete(dir); }catch(IOException){}catch(UnauthorizedAccessException){}
+            }
+            if(quit)Application.Exit();
         }
     }
 }

@@ -1,6 +1,6 @@
 # Cosmox Windows updates
 
-Use the Windows tray icon for **Check for updates** and **Check daily for updates**. Checks start 15 seconds after launch and run when at least 24 hours have passed. A manual check ignores that interval. The small refresh icon beside the database size also checks for updates. A green dot marks an available release. Save active chats first. Update & restart verifies the installer, runs setup with a visible progress window and reopens Cosmox upon success.
+Cosmox checks GitHub seven seconds after startup. The tray option controls additional daily checks while running. The small sidebar refresh icon checks manually. Newer stable releases with a matching installer and signature download automatically. Once the signature verifies, choose Update & restart or Quit app. Save work before starting Cosmox if a mandatory update is expected. Network and signature failures allow retry or close. The local gateway can continue running while the update dialog is open. The installer backs up the database and reopens the app on success. Earlier clients keep their previous update policy until upgraded.
 
 ## First release from this PC
 
