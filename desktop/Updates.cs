@@ -150,11 +150,11 @@ static class Updates {
             var track=new Panel{Bounds=new Rectangle(27,310,446,5),BackColor=Color.FromArgb(224,222,217)};
             var fill=new Panel{Bounds=new Rectangle(0,0,0,5),BackColor=ink};
             track.Controls.Add(fill);
-            var exit=new Button{Text="Close",Bounds=new Rectangle(26,343,110,42),FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
-            exit.FlatAppearance.BorderColor=Color.LightGray;
-            var go=new Button{Text="Update && restart",BackColor=ink,ForeColor=Color.White,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(274,343,200,42),Cursor=Cursors.Hand,Visible=false};
-            var progress=new Label{Text="Downloading...",Bounds=go.Bounds,BackColor=ink,ForeColor=Color.White,TextAlign=ContentAlignment.MiddleCenter};
-            dialog.Controls.AddRange(new Control[]{logo,title,info,card,state,track,exit,go,progress});
+            var exit=new Button{Text="Close",Bounds=new Rectangle(26,343,118,40),FlatStyle=FlatStyle.System,UseVisualStyleBackColor=true,TabIndex=2};
+            var go=new Button{Text="Update && restart",FlatStyle=FlatStyle.System,UseVisualStyleBackColor=true,Bounds=new Rectangle(274,343,200,40),TabIndex=0,Enabled=false};
+            notes.TabIndex=1;
+            dialog.Controls.AddRange(new Control[]{logo,title,info,card,state,track,exit,go});
+            dialog.ActiveControl=notes;
             string dir=Path.Combine(Path.GetTempPath(),"Cosmox-"+Guid.NewGuid().ToString("N"));
             string file=Path.Combine(dir,name);
             string baseUrl="https://github.com/"+Repo+"/releases/download/"+release.tag_name+"/"+name;
@@ -165,23 +165,26 @@ static class Updates {
                 if(pending){quit=true;cancel=true;web.CancelAsync();e.Cancel=true;}
                 else if(verified && !installing)quit=true;
             };
+            int lastPercent=-1;
             web.DownloadProgressChanged+=(s,e)=>{
                 if(dialog.IsDisposed || e.TotalBytesToReceive==384)return;
                 int percent=(int)Math.Min(100,100d*e.BytesReceived/size);
+                if(percent==lastPercent)return;
+                lastPercent=percent;
                 fill.Width=track.Width*percent/100;
-                progress.Text=percent+"%";
+                go.Text=percent+"%";
                 state.Text="Downloading   "+(e.BytesReceived/1048576d).ToString("0.0")+" / "+(size/1048576d).ToString("0.0")+" MB";
             };
             Func<Task> download=async delegate {
-                pending=true; cancel=false; exit.Text="Quit app"; go.Visible=false; progress.Visible=true;
-                progress.Text="Downloading..."; fill.Width=0; state.Text="Connecting to GitHub...";
+                pending=true; cancel=false; lastPercent=-1; exit.Text="Quit app"; go.Enabled=false; dialog.AcceptButton=null;
+                go.Text="Downloading..."; fill.Width=0; state.Text="Connecting to GitHub...";
                 try{
                     Directory.CreateDirectory(dir);
                     await web.DownloadFileTaskAsync(baseUrl+".sig",file+".sig");
                     if(cancel)return;
                     await web.DownloadFileTaskAsync(baseUrl,file);
                     if(cancel)return;
-                    state.Text="Checking the publisher signature..."; progress.Text="Verifying...";
+                    state.Text="Checking the publisher signature..."; go.Text="Verifying...";
                     if(new FileInfo(file).Length!=size || !await Task.Run(()=>Valid(file)))throw new InvalidDataException();
                     if(cancel)return;
                     verified=true; fill.Width=track.Width;
@@ -196,7 +199,7 @@ static class Updates {
                 }finally{
                     pending=false;
                     if(!dialog.IsDisposed){
-                        progress.Visible=false;go.Visible=true;
+                        go.Enabled=true;dialog.AcceptButton=go;go.Focus();
                         if(cancel)dialog.Close();
                     }
                 }
@@ -205,15 +208,17 @@ static class Updates {
             go.Click+=async delegate{
                 if(!verified){await download();return;}
                 try{
+                    go.Enabled=false;
                     using(var locked=File.OpenRead(file)){
-                        if(!Valid(file))throw new InvalidDataException();
+                        if(!await Task.Run(()=>Valid(file)))throw new InvalidDataException();
+                        if(dialog.IsDisposed || quit)return;
                         string args="/SILENT /SP- /NORESTART /COSMOXUPDATE=1 /DIR=\""+Application.StartupPath+"\"";
                         Process.Start(new ProcessStartInfo(file,args){UseShellExecute=true});
                     }
                     installing=true;dialog.Close();
                 }catch(Exception){
                     state.Text="Setup could not start. Download and verify the installer again.";
-                    verified=false;go.Text="Retry download";exit.Text="Close";
+                    verified=false;go.Enabled=true;go.Text="Retry download";exit.Text="Close";
                 }
             };
             dialog.ShowDialog();

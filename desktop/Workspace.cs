@@ -11,7 +11,16 @@ sealed class Workspace : Form {
     readonly Label status = new Label { Dock=DockStyle.Fill, TextAlign=ContentAlignment.MiddleCenter,
         BackColor=Color.FromArgb(18,26,64), ForeColor=Color.White, Font=new Font("Segoe UI",16),
         Text="Cosmox Multi LLM\n\nOpening your local workspace..." };
-    readonly string url;
+    string url;
+    System.Threading.Tasks.Task warmup;
+    public void Prepare() {
+        warmup=InitializeView();
+    }
+    async System.Threading.Tasks.Task InitializeView() {
+        var env=await CoreWebView2Environment.CreateAsync(null,Path.GetFullPath("server/data/DesktopProfile"));
+        if(!IsDisposed)await view.EnsureCoreWebView2Async(env);
+    }
+    public void SetGateway(string address){ url=address; }
     readonly bool test;
     public static int Result=1;
     public Workspace(string address,bool smoke) {
@@ -34,9 +43,7 @@ sealed class Workspace : Form {
     }
     async void LoadWorkspace(object sender,EventArgs args) {
         try {
-            var env=await CoreWebView2Environment.CreateAsync(null,Path.GetFullPath("server/data/DesktopProfile"));
-            if(IsDisposed) return;
-            await view.EnsureCoreWebView2Async(env);
+            await (warmup ?? InitializeView());
             if(IsDisposed) return;
             var core=view.CoreWebView2;
             core.Settings.IsStatusBarEnabled=false;
@@ -67,8 +74,8 @@ sealed class Workspace : Form {
                 }
             };
             DownloadToast.Attach(this,core); core.Navigate(url);
-            for(int i=0;i<150;i++){
-                await System.Threading.Tasks.Task.Delay(200);
+            for(int i=0;i<166;i++){
+                await System.Threading.Tasks.Task.Delay(i<20?50:200);
                 if(IsDisposed) return;
                 var ready=await core.ExecuteScriptAsync("document.querySelector('#root')?.innerText.includes('New chat') || (document.querySelector('#root')?.innerText.length > 100 && !!document.querySelector('button'))");
                 if(ready=="true"){

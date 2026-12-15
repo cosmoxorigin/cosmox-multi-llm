@@ -28,6 +28,7 @@ static class Tray {
             Splash.Begin("Opening your workspace");
             workspace=new Workspace(Url,smoke);
         }
+        workspace.SetGateway(Url);
         workspace.Show();
         if(workspace.WindowState==FormWindowState.Minimized) workspace.WindowState=FormWindowState.Normal;
         workspace.Activate();
@@ -82,8 +83,19 @@ static class Tray {
             Url = "http://127.0.0.1:"+port+"/";
             info.EnvironmentVariables["PORT"] = port.ToString();
             child = Process.Start(info);
-            for (int i=0; i<100 && !child.HasExited && !Ready(); i++) { for(int frame=0; frame<6; frame++) { Application.DoEvents(); Thread.Sleep(33); } }
-            if (!child.HasExited && Ready()) break;
+            if(!check && !background && workspace==null){
+                workspace=new Workspace(Url,smoke);
+                workspace.Prepare();
+            }
+            var startupTime=Stopwatch.StartNew();
+            bool online=false;
+            while(!child.HasExited && startupTime.ElapsedMilliseconds<20000){
+                var ping=System.Threading.Tasks.Task.Run(()=>Ready());
+                while(!ping.IsCompleted){Application.DoEvents();Thread.Sleep(15);}
+                if(ping.Result){online=true;break;}
+                Application.DoEvents();Thread.Sleep(35);
+            }
+            if(!child.HasExited && online)break;
             if (child.HasExited && Ready()) continue;
             throw new Exception("Gateway startup failed on port "+port+".");
             }

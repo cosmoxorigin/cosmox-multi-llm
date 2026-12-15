@@ -54,7 +54,7 @@ DialogFontSize=10
 var
   Shortcut: TNewCheckBox;
   Hint, Storage, Port: TNewStaticText;
-  Card, Action, Track, Fill: TPanel;
+  Card, Track, Fill: TPanel;
   InstallTitle, PercentText, StageText, FooterText: TNewStaticText;
 
 function ProgressText(Y, FontSize: Integer; Value: String): TNewStaticText;
@@ -84,11 +84,6 @@ end;
 function IsDesktopUpdate: Boolean;
 begin
   Result := ExpandConstant('{param:COSMOXUPDATE|0}') = '1';
-end;
-
-procedure InstallClick(Sender: TObject);
-begin
-  if WizardForm.NextButton.Enabled then WizardForm.NextButton.OnClick(WizardForm.NextButton);
 end;
 
 function Detail(X,Y: Integer; Value: String; Heading: Boolean): TNewStaticText;
@@ -148,17 +143,6 @@ begin
   Hint := Detail(Card.Width div 2,30,'Starts at 3001 and skips busy ports',False);
   WizardForm.CancelButton.SetBounds(ScaleX(32),WizardForm.Bevel.Top+ScaleY(9),ScaleX(82),ScaleY(30));
   WizardForm.NextButton.SetBounds(WizardForm.ClientWidth-ScaleX(170),WizardForm.CancelButton.Top,ScaleX(138),ScaleY(30));
-  Action := TPanel.Create(WizardForm);
-  Action.Parent := WizardForm;
-  Action.SetBounds(WizardForm.NextButton.Left,WizardForm.NextButton.Top,WizardForm.NextButton.Width,WizardForm.NextButton.Height);
-  Action.ParentBackground := False; Action.BevelOuter := bvNone;
-  Action.Color := $242526;
-  Action.Font.Color := clWhite;
-  Action.Font.Name := 'Segoe UI Semibold';
-  Action.Font.Size := 11;
-  Action.Cursor := crHand;
-  Action.Caption := 'Install Cosmox';
-  Action.OnClick := @InstallClick;
   WizardForm.StatusLabel.Hide;
   WizardForm.FilenameLabel.Hide;
   WizardForm.ProgressGauge.Hide;
@@ -228,9 +212,7 @@ end;
 
 procedure CurPageChanged(PageID: Integer);
 begin
-  Action.Visible := PageID = wpSelectDir;
   if PageID = wpSelectDir then begin
-    Action.BringToFront;
     WizardForm.NextButton.Caption := '&Install Cosmox';
     WizardForm.DirEdit.SelStart := 0;
     WizardForm.DirEdit.SelLength := 0;
