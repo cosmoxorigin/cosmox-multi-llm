@@ -171,8 +171,8 @@ export function routeRequest(
 
     // Get all healthy, enabled keys for this platform
     const keys = db.prepare(
-      'SELECT * FROM api_keys WHERE platform = ? AND enabled = 1 AND status != ? ORDER BY id ASC'
-    ).all(model.platform, 'invalid') as KeyRow[];
+      'SELECT k.* FROM api_keys k JOIN model_access a ON k.id=a.key_id WHERE a.model_id=? AND a.access NOT IN (\'Denied\',\'Unavailable\') ORDER BY (a.access=\'Verified\') DESC,k.id'
+    ).all(model.id) as KeyRow[];
 
     if (keys.length === 0) continue;
 

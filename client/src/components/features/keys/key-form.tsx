@@ -176,7 +176,7 @@ export function KeyForm({
               <span>{error.message}</span>
             </div>
           ) : (
-            <span />
+              <span className="text-sm text-zinc-600">{platform==='openrouter'?'Saving runs short tests on free text models. Tests use request quota.':'Choose models to test after saving.'}</span>
           )}
           <button
             type="submit"

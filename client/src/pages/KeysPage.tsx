@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api'
 import { PageHeader } from '@/components/layout/page-header'
 import { UnifiedKeyCard } from '@/components/features/keys/unified-key-card'
+import { ModelChecks } from '@/components/features/keys/model-checks'
 import { KeyForm } from '@/components/features/keys/key-form'
 import { ProviderCard } from '@/components/features/keys/provider-card'
 import { PLATFORMS } from '@/lib/platforms'
@@ -57,7 +58,7 @@ export default function KeysPage() {
 
   const addKey = useMutation({
     mutationFn: (body: { platform: string; key: string; label?: string }) =>
-      apiFetch('/api/keys', { method: 'POST', body: JSON.stringify(body) }),
+      apiFetch<ApiKey>('/api/keys', { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (_, {platform}) => {
       void queryClient.invalidateQueries({queryKey:['studio']})
       void queryClient.prefetchQuery({ queryKey: ['discover',platform], queryFn: () => apiFetch('/api/studio/discover/' + platform), retry: false })
@@ -187,6 +188,7 @@ export default function KeysPage() {
         </Link>
       </p>}
 
+      <ModelChecks keys={keys} saved={addKey.data?.id} />
       {/* Access card section */}
       <UnifiedKeyCard
         apiKey={unifiedKeyData?.apiKey ?? ''}

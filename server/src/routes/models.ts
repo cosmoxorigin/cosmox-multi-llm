@@ -15,17 +15,11 @@ modelsRouter.get('/', (_req: Request, res: Response) => {
     ORDER BY COALESCE(fc.priority, m.intelligence_rank) ASC
   `).all() as any[];
 
-  // Count keys per platform
-  const keyCounts = db.prepare(`
-    SELECT platform, COUNT(*) as count
-    FROM api_keys
-    WHERE enabled = 1
-    GROUP BY platform
-  `).all() as { platform: string; count: number }[];
-
-  const keyCountMap = new Map(keyCounts.map(k => [k.platform, k.count]));
-
-  const result = models.map(m => ({
+  const access = db.prepare("SELECT count(*) AS n, max(access='Verified') AS verified FROM model_access WHERE model_id=? AND access NOT IN ('Denied','Unavailable')");
+  const result = models.map(m => {
+    const a = access.get(m.id) as {n:number;verified:number};
+    return {
+    verified: !!a.verified,
     id: m.id,
     platform: m.platform,
     modelId: m.model_id,
@@ -43,8 +37,9 @@ modelsRouter.get('/', (_req: Request, res: Response) => {
     priority: m.priority,
     fallbackEnabled: m.fallback_enabled === 1,
     hasProvider: hasProvider(m.platform),
-    keyCount: keyCountMap.get(m.platform) ?? 0,
-  }));
+    keyCount: a.n,
+    };
+  });
 
   res.json(result);
 });

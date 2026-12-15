@@ -129,3 +129,76 @@ keysRouter.patch('/:id', (req: Request, res: Response) => {
 
   res.json({ success: true, enabled });
 });
+import { getProvider } from '../providers/index.js';
+import { recordRequest, recordTokens, canMakeRequest, isOnCooldown, setCooldown } from '../services/ratelimit.js';
+
+let catalog: {expires:number; free:Set<string>} | undefined;
+async function freeModels(platform:string) {
+  if(platform!=='openrouter') return new Set<string>();
+  if(catalog && catalog.expires>Date.now()) return catalog.free;
+  try {
+    const response=await fetch('https://openrouter.ai/api/v1/models',{signal:AbortSignal.timeout(8000),redirect:'error'});
+    if(!response.ok) throw Error();
+    const {data}=await response.json() as {data:{id:string;pricing:Record<string,string>;architecture:{output_modalities:string[]}}[]};
+    const free=new Set(data.filter(m=>m.id.endsWith(':free') && m.architecture?.output_modalities.includes('text')
+      && m.pricing?.prompt==='0' && m.pricing.completion==='0' && Number(m.pricing.request??0)===0).map(m=>m.id));
+    catalog={expires:Date.now()+300000,free};
+    return free;
+  } catch {return new Set<string>()}
+}
+
+keysRouter.get('/:id/models',async(req,res)=>{
+  const db=getDb();
+  const rows=db.prepare(`
+    SELECT m.id,m.model_id AS model,m.display_name AS name,m.platform,a.access AS status,c.checked
+    FROM model_access a JOIN models m ON m.id=a.model_id
+    JOIN fallback_config f ON f.model_db_id=m.id
+    LEFT JOIN model_checks c ON c.model_id=m.id AND c.key_id=a.key_id
+    WHERE a.key_id=? AND m.enabled=1 AND f.enabled=1 ORDER BY f.priority
+  `).all(req.params.id) as {model:string;platform:string}[];
+  const free=await freeModels(rows[0]?.platform);
+  res.json(rows.map(m=>({...m,free:free.has(m.model)})));
+});
+
+const checking=new Set<number>();
+keysRouter.post('/:id/models/:model/check',async(req,res)=>{
+  const db=getDb();
+  const row=db.prepare(`
+    SELECT k.*,m.id AS mid,m.model_id,m.rpm_limit,m.rpd_limit,m.tpm_limit,m.tpd_limit FROM api_keys k
+    JOIN models m ON k.platform=m.platform JOIN fallback_config f ON f.model_db_id=m.id
+    WHERE k.id=? AND m.id=? AND k.enabled=1 AND k.status!='invalid' AND m.enabled=1 AND f.enabled=1
+  `).get(req.params.id,req.params.model) as any;
+  const provider=row && getProvider(row.platform);
+  if(!provider)return res.status(404).json({error:{message:'Enable this key and model first.'}});
+  const {id,mid,platform,model_id:model}=row;
+  if(checking.has(id))return res.status(409).json({error:{message:'Verification already running.'}});
+  checking.add(id);
+  try {
+    if(req.body?.allowQuota!==true && !(await freeModels(platform)).has(model))
+      return res.status(409).json({error:{message:'Free pricing not confirmed. Select manually to test.'}});
+    const limits={rpm:row.rpm_limit,rpd:row.rpd_limit,tpm:row.tpm_limit,tpd:row.tpd_limit};
+    if(isOnCooldown(platform,model,id)||!canMakeRequest(platform,model,id,limits))
+      return res.json({status:'Rate limited'});
+    const start=Date.now();
+    let status='No reply',input=0,output=0;
+    recordRequest(platform,model,id);
+    try {
+      const result=await provider.chatCompletion(decrypt(row.encrypted_key,row.iv,row.auth_tag),
+        [{role:'user',content:'Reply only OK.'}],model,{max_tokens:32});
+      if(result.choices?.[0]?.message?.content?.trim()) status='Verified';
+      input=result.usage?.prompt_tokens??0;
+      output=result.usage?.completion_tokens??0;
+      recordTokens(platform,model,id,input+output);
+    } catch(e){
+      const msg=String(e);
+      status=/\b403\b/.test(msg)?'Denied':/\b(404|410)\b/.test(msg)?'Unavailable':/\b429\b/.test(msg)?'Rate limited':
+        /\b401\b/.test(msg)?'Check key':/\b402\b/.test(msg)?'Credits required':/timeout|abort/i.test(msg)?'Timeout':msg.match(/API error (\d{3})/)?.[1]?'HTTP '+msg.match(/API error (\d{3})/)![1]:'Check failed';
+      if(status==='Rate limited')setCooldown(platform,model,id,60000);
+    }
+    db.prepare('INSERT OR REPLACE INTO model_checks SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM api_keys WHERE id=?) AND EXISTS(SELECT 1 FROM models WHERE id=?)')
+      .run(id,mid,status,Date.now(),id,mid);
+    db.prepare('INSERT INTO requests(platform,model_id,status,input_tokens,output_tokens,latency_ms,error) VALUES(?,?,?,?,?,?,?)')
+      .run(platform,model,status==='Verified'?'success':'error',input,output,Date.now()-start,status==='Verified'?null:status);
+    res.json({status});
+  }finally{checking.delete(id)}
+});

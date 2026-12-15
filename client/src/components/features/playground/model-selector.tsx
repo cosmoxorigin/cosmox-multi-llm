@@ -7,6 +7,7 @@ export interface ChatModel {
   platform: string
   enabled: boolean
   fallbackEnabled: boolean
+  verified?: boolean
   keyCount: number
 }
 
@@ -20,7 +21,7 @@ interface Props {
 
 export function ModelSelector({ value, onChange, availableModels, providers, loading }: Props) {
   const [provider, model = 'auto'] = value.split('::')
-  const models = availableModels.filter(m => m.platform === provider)
+  const models = availableModels.filter(m => m.platform === provider).sort((a,b)=>Number(!!b.verified)-Number(!!a.verified))
   const missing = provider !== 'auto' && (!models.length ||
     (model !== 'auto' && !models.some(m => m.modelId === model)))
 
@@ -42,7 +43,7 @@ export function ModelSelector({ value, onChange, availableModels, providers, loa
         onChange={e => onChange(provider + '::' + e.target.value)}>
         <option value="auto">{provider === 'auto' ? 'Auto routing' : models.length ? 'Auto · this provider' : 'No enabled models'}</option>
         {missing && model !== 'auto' && <option value={model} disabled>Unavailable</option>}
-        {models.map(m => <option key={m.modelId} title={m.modelId} value={m.modelId}>{m.displayName}</option>)}
+        {models.map(m => <option key={m.modelId} title={m.modelId} value={m.modelId}>{m.verified ? '✓ ' : ''}{m.displayName}</option>)}
       </select>
     </label>
     {!loading && missing && <small role="alert">Selection unavailable. Check <Link to="/keys">API keys</Link> and <Link to="/fallback">model routing</Link>.</small>}

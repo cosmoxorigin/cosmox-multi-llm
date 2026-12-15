@@ -34,22 +34,29 @@ export function initDb(dbPath?: string): Database.Database {
 
   createTables(db);
   initEncryptionKey(db);
-  seedModels(db);
-  migrateModels(db);
-  migrateModelsV2(db);
-  migrateModelsV3Ranks(db);
-  migrateModelsV4(db);
-  migrateModelsV5(db);
-  migrateModelsV6(db);
-  migrateModelsV7(db);
-  migrateModelsV8(db);
-  migrateModelsV9(db);
-  migrateModelsV10(db);
-  migrateModelsV11(db);
-  migrateModelsV12(db);
-  migrateModelsV13(db);
-  migrateModelsV14(db);
-  migrateModelsV15(db);
+  // Replaying older catalog removals can delete and recreate the same model,
+  // losing its priority and per-key checks. Apply through V15 only once.
+  if (!db.prepare("SELECT 1 FROM settings WHERE key='catalog_v15_applied'").get()) {
+    db.transaction(() => {
+      seedModels(db);
+      migrateModels(db);
+      migrateModelsV2(db);
+      migrateModelsV3Ranks(db);
+      migrateModelsV4(db);
+      migrateModelsV5(db);
+      migrateModelsV6(db);
+      migrateModelsV7(db);
+      migrateModelsV8(db);
+      migrateModelsV9(db);
+      migrateModelsV10(db);
+      migrateModelsV11(db);
+      migrateModelsV12(db);
+      migrateModelsV13(db);
+      migrateModelsV14(db);
+      migrateModelsV15(db);
+      db.prepare("INSERT OR IGNORE INTO settings(key,value) VALUES('catalog_v15_applied','1')").run();
+    })();
+  }
   ensureUnifiedKey(db);
 
   console.log(`Database initialized at ${resolvedPath}`);
@@ -88,6 +95,20 @@ function createTables(db: Database.Database) {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       last_checked_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS model_checks (
+      key_id INTEGER REFERENCES api_keys(id) ON DELETE CASCADE,
+      model_id INTEGER REFERENCES models(id) ON DELETE CASCADE,
+      status TEXT NOT NULL,
+      checked INTEGER NOT NULL,
+      PRIMARY KEY(key_id,model_id)
+    );
+    CREATE VIEW IF NOT EXISTS model_access AS
+      SELECT m.id AS model_id,k.id AS key_id,
+        CASE WHEN c.checked > (unixepoch()-86400)*1000 THEN c.status ELSE 'Untested' END AS access
+      FROM models m JOIN api_keys k ON k.platform=m.platform
+      LEFT JOIN model_checks c ON c.model_id=m.id AND c.key_id=k.id
+      WHERE k.enabled=1 AND k.status!='invalid';
 
     CREATE TABLE IF NOT EXISTS requests (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

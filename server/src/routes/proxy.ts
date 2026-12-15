@@ -451,6 +451,13 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
       const latency = Date.now() - start;
       logRequest(route.platform, route.modelId, 'error', estimatedInputTokens, 0, latency, err.message);
 
+      if (/API error (403|404|410)\b/.test(err.message)) {
+        getDb().prepare('INSERT OR REPLACE INTO model_checks VALUES(?,?,?,?)')
+          .run(route.keyId,route.modelDbId,err.message.includes('403')?'Denied':'Unavailable',Date.now());
+        if (!scope?.modelId) continue;
+        res.status(502).json({error:{message:'Model access denied or unavailable. Open API keys → Verify models to find a working alternative.',type:'provider_error'}});
+        return;
+      }
       if (isRetryableError(err)) {
         // Put this model+key on cooldown and try the next one
         const skipId = `${route.platform}:${route.modelId}:${route.keyId}`;

@@ -225,3 +225,21 @@
  .workspace .rail nav a{min-height:34px;padding-block:5px}
  .workspace .rail .recents{padding-top:6px;margin-top:4px}
 }
+
+.model-checks{padding:clamp(14px,2vw,26px);border:1px solid #dedee5;border-radius:18px;margin:0 0 24px;background:white;color:#262629}
+.model-checks h2{font-size:19px;font-weight:500;margin-right:auto}
+.model-checks p{font-size:14px;color:#555662;line-height:1.55;margin:10px 0}
+.check-bar,.check-row,.check-row label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.check-bar{margin:10px 0}
+.check-bar button,.model-checks select,.check-row button,.check-row a{border:1px solid #dedee6;border-radius:10px;padding:7px 12px;max-width:100%;font-size:14px;cursor:pointer;background:white}
+.check-bar button[aria-pressed=true],.check-bar button:first-child:not([aria-pressed]){color:white;background:#222225}
+.model-checks button:disabled{opacity:.5;cursor:default}
+.check-list{max-height:340px;overflow:auto;margin:14px 0;border-block:1px solid #eaeaf0}
+.check-row{display:grid;grid-template-columns:minmax(0,1fr) 125px 140px 90px;font-size:14px;padding:12px 4px}
+.check-row+.check-row{border-top:1px solid #eeeef2}
+.check-row label{cursor:pointer;flex-wrap:nowrap;overflow-wrap:anywhere}
+.check-row small{display:block;color:#616270;font-size:13px}
+.check-row strong{font-weight:500;color:#825514}
+.check-row strong[data-ok=true],.check-row a{color:#067352}
+.check-row a{text-align:center;background:#edfbf3}
+@media(max-width:840px){.check-row{grid-template-columns:1fr 1fr auto}.check-row label{grid-column:1/-1}}
