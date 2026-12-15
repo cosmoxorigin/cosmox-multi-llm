@@ -71,7 +71,7 @@ export function ChatInput({
   const estTokens = input.trim() ? Math.ceil(input.trim().length / 4) : 0
 
   return (
-    <div className="border-t border-indigo-500/[0.06] bg-slate-50/75 p-2.5 sm:p-3.5 flex flex-col gap-1.5 shrink-0">
+    <div className="composer bg-slate-50/75 p-2.5 sm:p-3.5 flex flex-col gap-1.5 shrink-0">
       {attachment && (
         <div className="relative self-start mb-1 group">
           <img
@@ -126,9 +126,9 @@ export function ChatInput({
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             onInput={handleInput}
-            placeholder="Message Cosmox… (⏎ send)"
+            aria-label="Message" placeholder="Message Cosmox Multi LLM…"
             rows={1}
-            className="w-full resize-none bg-white border border-slate-200 px-3.5 sm:px-4 py-2.5 rounded-2xl text-sm focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none min-h-[42px] max-h-[150px] shadow-xs transition-all leading-relaxed placeholder:text-slate-400"
+            className="w-full resize-none bg-white border border-slate-200 px-3.5 sm:px-4 py-2.5 rounded-2xl text-base focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none min-h-[42px] max-h-[150px] shadow-xs transition-all leading-relaxed placeholder:text-slate-400"
             disabled={loading}
           />
         </div>

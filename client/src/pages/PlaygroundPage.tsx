@@ -1,26 +1,18 @@
+import { preferences } from '@/lib/studio'
+import { Link } from 'react-router-dom'
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api'
-import { ModelSelector } from '@/components/features/playground/model-selector'
+import { getPlatformMeta } from '@/lib/platforms'
+import { ModelSelector, type ChatModel } from '@/components/features/playground/model-selector'
 import { ChatBubble } from '@/components/features/playground/chat-bubble'
 import { ChatInput } from '@/components/features/playground/chat-input'
 import { ParamsPanel } from '@/components/features/playground/params-panel'
 import { ViewCodeModal } from '@/components/features/playground/view-code-modal'
 import { useChatHistory } from '@/lib/chat-history-context'
 import type { ChatMessage, ChatMessageContent } from '@/lib/chat-utils'
-import { MessageSquarePlus, Code2, SlidersHorizontal, History, X } from 'lucide-react'
-
-interface FallbackEntry {
-  modelDbId: number
-  priority: number
-  enabled: boolean
-  platform: string
-  modelId: string
-  displayName: string
-  sizeLabel: string
-  keyCount: number
-}
+import { Mail, Lightbulb, CalendarDays, Braces, ArrowUpRight, Code2, SlidersHorizontal, History, X } from 'lucide-react'
 
 interface ChatRequestPayload {
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: ChatMessageContent }>
@@ -55,7 +47,10 @@ export default function PlaygroundPage() {
   const [input, setInput] = useState('')
   const [attachment, setAttachment] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [selectedModel, setSelectedModel] = useState<string>('auto')
+  const [selectedModel, setSelectedModel] = useState<string>(() => {
+    const provider = new URLSearchParams(window.location.search).get('provider')
+    return provider && getPlatformMeta(provider).value === provider ? provider + '::' + (new URLSearchParams(window.location.search).get('model') || 'auto') : 'auto'
+  })
 
   // Developer Parameters States
   const [systemPrompt, setSystemPrompt] = useState('')
@@ -64,7 +59,7 @@ export default function PlaygroundPage() {
   const [topP, setTopP] = useState(1.0)
 
   // Separate inline desktop toggle (xl+) from slide-over drawer (< xl) so resizing never triggers a modal popup
-  const [showDesktopParams, setShowDesktopParams] = useState(true)
+  const [showDesktopParams, setShowDesktopParams] = useState(false)
   const [showDrawerParams, setShowDrawerParams] = useState(false)
   const [isXlViewport, setIsXlViewport] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
@@ -73,17 +68,30 @@ export default function PlaygroundPage() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
+  const queryClient = useQueryClient()
+  const health = useQuery<{ platforms: { platform: string; totalKeys: number }[]; keys: {platform: string; status: string; enabled: boolean}[] }>({
+    queryKey: ['health-topbar'],
+    queryFn: () => apiFetch('/api/health'),
+    retry: 1,
+  })
+  const hasProvider = health.data?.platforms.some(p => p.totalKeys > 0)
+
   const { data: keyData } = useQuery<{ apiKey: string }>({
     queryKey: ['unified-key'],
     queryFn: () => apiFetch('/api/settings/api-key'),
   })
 
-  const { data: fallbackEntries = [] } = useQuery<FallbackEntry[]>({
-    queryKey: ['fallback'],
-    queryFn: () => apiFetch('/api/fallback'),
+  const catalog = useQuery<ChatModel[]>({
+    queryKey: ['chat-models'],
+    queryFn: () => apiFetch('/api/models'),
+    refetchInterval: 20000,
+    retry: 1,
   })
-
-  const availableModels = fallbackEntries.filter((e) => e.keyCount > 0 && e.enabled)
+  const providers = health.data?.platforms.map(p => p.platform) ?? []
+  const usable = new Set(health.data?.keys?.filter(k => k.enabled && k.status !== 'invalid').map(k => k.platform))
+  const availableModels = (catalog.data ?? []).filter(m =>
+    m.enabled && m.fallbackEnabled && m.keyCount > 0 && usable.has(m.platform))
+  const [provider, model] = selectedModel.split('::')
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -141,6 +149,8 @@ export default function PlaygroundPage() {
     if (keyData?.apiKey) headers['Authorization'] = `Bearer ${keyData.apiKey}`
 
     const requestMessages: ChatRequestPayload['messages'] = []
+    const memory = preferences()
+    if (memory) requestMessages.push({ role: 'system', content: memory })
     if (systemPrompt.trim()) {
       requestMessages.push({ role: 'system', content: systemPrompt })
     }
@@ -247,6 +257,7 @@ export default function PlaygroundPage() {
         },
       ])
     } finally {
+      void queryClient.invalidateQueries({ queryKey: ['token-usage'] })
       setLoading(false)
     }
   }
@@ -274,14 +285,14 @@ export default function PlaygroundPage() {
         },
       ])
     } finally {
+      void queryClient.invalidateQueries({ queryKey: ['token-usage'] })
       setLoading(false)
     }
   }
 
-  const activeModelLabel =
-    selectedModel === 'auto'
-      ? 'Auto (fallback chain)'
-      : availableModels.find((m) => m.modelId === selectedModel)?.displayName ?? selectedModel
+  const activeModelLabel = selectedModel === 'auto' ? 'Auto · all providers'
+    : getPlatformMeta(provider).label + ' · ' + (model === 'auto' ? 'Auto'
+      : availableModels.find(m => m.platform === provider && m.modelId === model)?.displayName ?? model)
 
   const paramsDrawerOverlay =
     showDrawerParams && typeof document !== 'undefined'
@@ -325,22 +336,17 @@ export default function PlaygroundPage() {
   return (
     <div className="flex flex-col flex-1 min-h-0 relative select-none">
       {/* Compact single-row Workspace Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-indigo-500/10 shrink-0">
-        <div className="flex items-baseline gap-2.5 min-w-0">
-          <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-800 shrink-0">
-            Playground
-          </h1>
-          <span className="hidden 2xl:inline text-xs text-slate-400 truncate">
-            Test smart fallback routing, models, and latencies.
-          </span>
-        </div>
+      <div className="chat-tools flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-indigo-500/10 shrink-0">
+        <h1 className="sr-only">Chat</h1>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto">
-          <div className="w-full sm:w-auto flex-1 sm:flex-initial min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full">
+          <div className="route-container flex-1 min-w-0">
             <ModelSelector
               value={selectedModel}
               onChange={setSelectedModel}
               availableModels={availableModels}
+              providers={providers}
+              loading={loading || catalog.isPending || health.isPending}
             />
           </div>
 
@@ -380,46 +386,54 @@ export default function PlaygroundPage() {
               aria-expanded={isXlViewport ? showDesktopParams : showDrawerParams}
             >
               <SlidersHorizontal className="size-3.5 shrink-0" />
-              <span>Params</span>
+              <span>Settings</span>
             </button>
           </div>
         </div>
       </div>
 
+      {catalog.isError && <p role="alert">Could not load models. <button onClick={() => catalog.refetch()}>Retry</button></p>}
       {/* Main 2-column workspace panel filling exact remaining flex height */}
       <div className="flex-1 flex gap-4 min-h-0 items-stretch relative overflow-hidden">
         {/* Chat Window */}
-        <div className="flex-1 min-w-0 flex flex-col rounded-2xl border border-indigo-500/10 bg-white shadow-[0_8px_30px_rgba(99,102,241,0.02)] overflow-hidden min-h-0 relative">
+        <div className="conversation flex-1 min-w-0 flex flex-col rounded-2xl border border-indigo-500/10 bg-white shadow-[0_8px_30px_rgba(99,102,241,0.02)] overflow-hidden min-h-0 relative">
           <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 space-y-3 custom-scrollbar">
             {messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center min-h-full text-center p-2 sm:p-4 select-none animate-fade-in max-w-lg mx-auto">
-                <div className="size-10 sm:size-11 rounded-2xl bg-gradient-to-tr from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-indigo-500/20 flex items-center justify-center mb-2.5 text-indigo-600 shadow-sm">
-                  <MessageSquarePlus className="size-5" />
+              <div className="welcome flex flex-col items-center justify-center min-h-full text-center p-2 sm:p-4 select-none max-w-xl mx-auto">
+                <img className="orbit" src={import.meta.env.BASE_URL + "orbit.svg"} width="34" alt="" />
+                <h3 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
+                  {hasProvider === false ? 'Let’s get started.' : 'How can I help?'}
+                </h3>
+                <div className="mt-2 text-sm leading-relaxed text-slate-600" role="status">
+                  {health.isPending ? 'Checking providers…' : health.isError ? (
+                    <>Couldn’t check providers. <button className="underline text-indigo-700" onClick={() => health.refetch()}>Try again</button></>
+                  ) : hasProvider ? (
+                    <>Using <strong className="text-indigo-700">{activeModelLabel}</strong></>
+                  ) : (
+                    <>
+                      <p>Connect a provider to start your first chat.</p>
+                      <Link className="mt-4 inline-flex items-center rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-3" to="/keys">Add API key <ArrowUpRight size={17} /></Link>
+                    </>
+                  )}
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-800">Start an AI Completion Session</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Queries route via{' '}
-                  <span className="text-indigo-700 font-bold bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md inline">
-                    {activeModelLabel}
-                  </span>
-                </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full mt-4 text-left">
+                <div className="starters grid grid-cols-2 gap-2 w-full mt-4 text-left">
                   {[
-                    { label: 'TypeScript Router', prompt: 'Write a clean TypeScript Express router with zod validation and error handling.' },
-                    { label: 'Explain Failovers', prompt: 'Explain how multi-LLM failover gateways optimize uptime and reduce rate limits.' },
-                    { label: 'Async Python Decorator', prompt: 'Write an asynchronous Python retry decorator with exponential backoff and jitter.' },
-                    { label: 'SQL Query Tuning', prompt: 'Show 5 essential SQL optimization rules for high-volume analytics workloads.' },
+                    { icon: Mail, label: 'Write an email', prompt: 'Draft a friendly follow-up after a meeting.' },
+                    { icon: Lightbulb, label: 'Learn something', prompt: 'Explain AI models with a simple example.' },
+                    { icon: CalendarDays, label: 'Plan my day', prompt: 'Help me prioritize my tasks for today.' },
+                    { icon: Braces, label: 'Write code', prompt: 'Build a simple timer in Python.' },
                   ].map((chip) => (
                     <button
                       key={chip.label}
-                      onClick={() => setInput(chip.prompt)}
-                      className="p-2.5 rounded-xl border border-slate-200/90 bg-slate-50/60 hover:bg-white hover:border-indigo-300 hover:shadow-xs transition-all text-left cursor-pointer group"
+                      onClick={() => { setInput(chip.prompt); document.querySelector<HTMLTextAreaElement>('.composer textarea')?.focus() }}
+                      className="p-3.5 rounded-xl border border-slate-200/90 bg-slate-50/60 hover:bg-white hover:border-indigo-300 hover:shadow-xs transition-all text-left cursor-pointer group"
                     >
-                      <span className="block text-[11px] font-bold text-slate-700 group-hover:text-indigo-600 mb-0.5">
+                      <chip.icon size={19} aria-hidden />
+                      <span className="block text-sm font-semibold text-slate-800 group-hover:text-indigo-600 mb-0.5">
                         {chip.label}
                       </span>
-                      <span className="block text-[10px] text-slate-400 line-clamp-1">
+                      <span className="hidden sm:block text-[13px] text-slate-600 leading-snug">
                         {chip.prompt}
                       </span>
                     </button>

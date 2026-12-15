@@ -31,12 +31,12 @@ export function TokenUsageBar({ data }: { data: TokenUsageData }) {
       <div className="absolute -top-24 -right-24 w-64 h-64 bg-gradient-to-br from-indigo-500/5 to-purple-500/5 rounded-full blur-3xl opacity-80 pointer-events-none group-hover:scale-110 transition-transform duration-700" />
 
       <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 sm:gap-3 mb-5 select-none">
-        <h2 className="text-sm font-bold text-slate-700">Monthly Token Allocation Status</h2>
+        <h2 className="text-sm font-bold text-slate-700">Monthly model estimates (shared limits may overlap)</h2>
         <span className="text-xs text-slate-500 font-semibold tabular-nums flex flex-wrap items-center gap-1">
           <span className="text-indigo-700 font-bold bg-indigo-50 border border-indigo-500/10 px-2 py-0.5 rounded-md">
             {formatTokens(remaining)}
           </span>
-          <span>tokens remaining</span>
+          <span>estimated tokens left</span>
           <span className="mx-1 text-slate-300">|</span>
           <span className="font-bold text-slate-700">{remainingPct}%</span>
           <span>of {formatTokens(totalBudget)}</span>

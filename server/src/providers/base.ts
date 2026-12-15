@@ -18,6 +18,7 @@ export interface CompletionOptions {
 }
 
 export abstract class BaseProvider {
+  get catalogUrl(): string | undefined { return undefined; }
   abstract readonly platform: Platform;
   abstract readonly name: string;
 

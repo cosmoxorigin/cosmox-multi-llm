@@ -204,10 +204,13 @@ const chatCompletionSchema = z.object({
   parallel_tool_calls: z.boolean().optional(),
 });
 
+function isQuotaError(message: string): boolean {
+  return /\b429\b|rate[ _-]?limit|too many requests|quota|resource_exhausted/i.test(message);
+}
+
 export function isRetryableError(err: any): boolean {
   const msg = (err.message ?? '').toLowerCase();
-  return msg.includes('429') || msg.includes('rate limit') || msg.includes('too many requests')
-    || msg.includes('quota') || msg.includes('resource_exhausted')
+  return isQuotaError(msg)
     || msg.includes('aborted') || msg.includes('timeout') || msg.includes('etimedout')
     || msg.includes('econnrefused') || msg.includes('econnreset')
     || msg.includes('503') || msg.includes('unavailable')
@@ -242,7 +245,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
   if (!parsed.success) {
     res.status(400).json({
       error: {
-        message: `Invalid request: ${parsed.error.errors.map(e => e.message).join(', ')}`,
+        message: `Invalid request: ${parsed.error.issues.map(e => e.message).join(', ')}`,
         type: 'invalid_request_error',
       },
     });
@@ -298,7 +301,19 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
   // different model would be surprising to OpenAI-compatible clients.
   // Sticky-session is the fallback when no `model` field was sent at all.
   let preferredModel: number | undefined;
-  if (isAutoModel(requestedModel)) {
+  // Dashboard requests use provider::model to distinguish shared model IDs.
+  // Never relax this scope during retries, including provider-only Auto.
+  let scope: { platform: string; modelId?: string } | undefined;
+  if (requestedModel?.includes('::')) {
+    const [platform, id, extra] = requestedModel.split('::');
+    if (!platform || !id || extra !== undefined || !getDb().prepare(
+      "SELECT 1 FROM models WHERE enabled = 1 AND platform = ? AND (? = 'auto' OR model_id = ?)"
+    ).get(platform, id, id)) {
+      res.status(400).json({ error: { message: 'Unknown or disabled provider/model selection.', code: 'model_not_found' } });
+      return;
+    }
+    scope = { platform, modelId: id === 'auto' ? undefined : id };
+  } else if (isAutoModel(requestedModel)) {
     // Explicit "auto" → behave exactly like an omitted model field.
     preferredModel = getStickyModel(messages);
   } else if (requestedModel) {
@@ -325,17 +340,21 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
   // Retry loop: on 429/rate limit, skip that model+key and try the next one
   const skipKeys = new Set<string>();
   let lastError: any = null;
+  let retryModel: number | undefined;
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     let route: RouteResult;
     try {
-      route = routeRequest(estimatedTotal, skipKeys.size > 0 ? skipKeys : undefined, preferredModel);
+      route = routeRequest(estimatedTotal, skipKeys.size > 0 ? skipKeys : undefined, retryModel ?? preferredModel, scope);
+      if (retryModel && route.modelDbId !== retryModel) recordRateLimitHit(retryModel);
+      retryModel = undefined;
     } catch (err: any) {
+      if (retryModel) recordRateLimitHit(retryModel);
       // No more models available
       if (lastError) {
         res.status(429).json({
           error: {
-            message: `All models rate-limited. Last error: ${lastError.message}`,
+            message: `${scope ? 'Selected route unavailable' : 'All models rate-limited'}. Last error: ${lastError.message}`,
             type: 'rate_limit_error',
           },
         });
@@ -437,7 +456,9 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
         const skipId = `${route.platform}:${route.modelId}:${route.keyId}`;
         skipKeys.add(skipId);
         setCooldown(route.platform, route.modelId, route.keyId, 120_000);
-        recordRateLimitHit(route.modelDbId);
+        // Retry the same model with its next key before penalizing the whole model.
+        if (isQuotaError(err.message)) retryModel = route.modelDbId;
+        else recordRateLimitHit(route.modelDbId);
         lastError = err;
         console.log(`[Proxy] ${err.message.slice(0, 60)} from ${route.displayName}, falling back (attempt ${attempt + 1}/${MAX_RETRIES})`);
         continue;

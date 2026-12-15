@@ -10,7 +10,7 @@ export function PageHeader({
   actions?: ReactNode
 }) {
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 mb-4 sm:pb-4 sm:mb-5 border-b border-indigo-500/10">
+    <div className="page-heading flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 mb-4 sm:pb-4 sm:mb-5 border-b border-indigo-500/10">
       <div className="min-w-0">
         <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-800 leading-tight">
           {title}

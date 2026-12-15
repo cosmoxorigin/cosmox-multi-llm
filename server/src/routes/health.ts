@@ -1,8 +1,5 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { getDb } from '../db/index.js';
 import { checkKeyHealth, checkAllKeys } from '../services/health.js';
 import { hasProvider } from '../providers/index.js';
@@ -33,24 +30,10 @@ healthRouter.get('/', (_req: Request, res: Response) => {
     ORDER BY platform, created_at DESC
   `).all() as any[];
 
-  let dbSize = '0 KB';
-  try {
-    const __dirname = path.dirname(fileURLToPath(import.meta.url));
-    const dbPath = path.resolve(__dirname, '../../data/cosmox.db');
-    if (fs.existsSync(dbPath)) {
-      const stats = fs.statSync(dbPath);
-      const sizeBytes = stats.size;
-      if (sizeBytes < 1024) {
-        dbSize = `${sizeBytes} B`;
-      } else if (sizeBytes < 1024 * 1024) {
-        dbSize = `${Math.round(sizeBytes / 1024)} KB`;
-      } else {
-        dbSize = `${(sizeBytes / (1024 * 1024)).toFixed(2)} MB`;
-      }
-    }
-  } catch (err) {
-    console.error('Error reading DB size:', err);
-  }
+  // Logical database size includes committed pages still in SQLite's WAL.
+  const bytes = Number(db.pragma('page_count', { simple: true })) *
+    Number(db.pragma('page_size', { simple: true }));
+  const dbSize = bytes < 1048576 ? `${bytes / 1024} KiB` : `${(bytes / 1048576).toFixed(2)} MiB`;
 
   res.json({
     platforms: platforms.map(p => ({

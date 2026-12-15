@@ -4,6 +4,16 @@ import { getDb } from '../db/index.js';
 
 export const analyticsRouter = Router();
 
+// Failed requests log estimated prompt sizes, not completed usage.
+analyticsRouter.get('/tokens', (_req, res) => {
+  const totals = getDb().prepare(`
+    SELECT COALESCE(SUM(input_tokens), 0) AS input,
+           COALESCE(SUM(output_tokens), 0) AS output
+    FROM requests WHERE status = 'success'
+  `).get() as { input: number; output: number };
+  res.json({ ...totals, total: totals.input + totals.output });
+});
+
 // Map range to a JS-computed ISO timestamp passed as a bind parameter,
 // so the SQL string never includes user-controlled fragments.
 function getSinceTimestamp(range: string): string {

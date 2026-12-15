@@ -1,67 +1,50 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Sparkles } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { getPlatformMeta } from '@/lib/platforms'
 
-interface FallbackEntry {
-  modelDbId: number
-  priority: number
-  enabled: boolean
-  platform: string
+export interface ChatModel {
   modelId: string
   displayName: string
-  sizeLabel: string
+  platform: string
+  enabled: boolean
+  fallbackEnabled: boolean
   keyCount: number
 }
 
-interface ModelSelectorProps {
+interface Props {
   value: string
   onChange: (value: string) => void
-  availableModels: FallbackEntry[]
+  availableModels: ChatModel[]
+  providers: string[]
+  loading: boolean
 }
 
-export function ModelSelector({ value, onChange, availableModels }: ModelSelectorProps) {
-  const selectedModel = value === 'auto' ? null : availableModels.find((m) => m.modelId === value)
+export function ModelSelector({ value, onChange, availableModels, providers, loading }: Props) {
+  const [provider, model = 'auto'] = value.split('::')
+  const models = availableModels.filter(m => m.platform === provider)
+  const missing = provider !== 'auto' && (!models.length ||
+    (model !== 'auto' && !models.some(m => m.modelId === model)))
 
-  return (
-    <div className="w-full sm:w-auto min-w-0">
-      <Select value={value} onValueChange={(v) => onChange(v ?? 'auto')}>
-        <SelectTrigger className="w-full sm:w-[220px] md:w-[240px] h-[36px] bg-white border-slate-200 hover:border-slate-300 rounded-xl px-3 py-1.5 shadow-xs focus:ring-indigo-500/15 outline-none text-slate-700 text-xs font-semibold cursor-pointer">
-          <SelectValue placeholder="Select completion model">
-            {value === 'auto' ? (
-              <span className="flex items-center gap-1.5 font-semibold text-slate-700 truncate">
-                <Sparkles className="size-3.5 text-indigo-500 fill-indigo-100 shrink-0" />
-                <span className="truncate">Auto (fallback chain)</span>
-              </span>
-            ) : selectedModel ? (
-              <span className="flex items-center gap-2 min-w-0">
-                <span className="font-semibold text-slate-700 truncate">{selectedModel.displayName}</span>
-                <span className="text-[9px] uppercase tracking-wider font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded shrink-0">
-                  {selectedModel.platform}
-                </span>
-              </span>
-            ) : (
-              <span className="truncate">{value}</span>
-            )}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent className="bg-white/95 border-slate-100 shadow-xl rounded-xl z-50 max-w-[calc(100vw-2rem)]">
-          <SelectItem value="auto">
-            <span className="flex items-center gap-2 font-semibold text-slate-700">
-              <Sparkles className="size-3.5 text-indigo-500 fill-indigo-100 shrink-0" />
-              <span className="truncate">Auto (fallback chain)</span>
-            </span>
-          </SelectItem>
-          {availableModels.map((m) => (
-            <SelectItem key={m.modelDbId} value={m.modelId}>
-              <span className="flex items-center justify-between w-full gap-3 min-w-0">
-                <span className="font-medium text-slate-700 truncate">{m.displayName}</span>
-                <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 bg-slate-50 border border-slate-100 px-1.5 py-0.5 rounded-md shrink-0">
-                  {m.platform}
-                </span>
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  )
+  return <div className="route-picker">
+    <label>Provider
+      <select value={provider} disabled={loading} onChange={e => {
+        const next = e.target.value
+        onChange(next === 'auto' ? 'auto' : next + '::auto')
+      }}>
+        <option value="auto">All providers</option>
+        {provider !== 'auto' && !providers.includes(provider) && <option disabled value={provider}>Unavailable</option>}
+        {providers.map(p => <option key={p} value={p}>
+          {getPlatformMeta(p).label}
+        </option>)}
+      </select>
+    </label>
+    <label><span>Model {provider !== 'auto' && <span>({models.length})</span>}</span>
+      <select aria-label="Model" value={model} disabled={loading || provider === 'auto' || !models.length}
+        onChange={e => onChange(provider + '::' + e.target.value)}>
+        <option value="auto">{provider === 'auto' ? 'Auto routing' : models.length ? 'Auto · this provider' : 'No enabled models'}</option>
+        {missing && model !== 'auto' && <option value={model} disabled>Unavailable</option>}
+        {models.map(m => <option key={m.modelId} title={m.modelId} value={m.modelId}>{m.displayName}</option>)}
+      </select>
+    </label>
+    {!loading && missing && <small role="alert">Selection unavailable. Check <Link to="/keys">API keys</Link> and <Link to="/fallback">model routing</Link>.</small>}
+  </div>
 }

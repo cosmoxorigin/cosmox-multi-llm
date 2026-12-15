@@ -33,15 +33,15 @@ export function UnifiedKeyCard({ apiKey, regeneratePending, onRegenerate }: Unif
             <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-500/10 shadow-xs flex items-center justify-center shrink-0">
               <Shield className="size-4.5" />
             </div>
-            <h2 className="text-base font-bold bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-600 bg-clip-text text-transparent">
-              Cosmox Primary Router Token
+            <h2 className="text-base font-bold text-slate-800">
+              Gateway API key
             </h2>
             <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50/80 border border-indigo-100 text-[9px] font-bold text-indigo-600 tracking-wider uppercase">
               Router Active
             </span>
           </div>
           <p className="text-xs text-slate-500 leading-relaxed max-w-xl font-medium">
-            Deploy this unified bearer token to authorize external client applications or CLI tools to query your intelligent failover gateway.
+            Use this key to connect another app to Cosmox Multi LLM. Keep it private.
           </p>
         </div>
         <button
@@ -50,7 +50,7 @@ export function UnifiedKeyCard({ apiKey, regeneratePending, onRegenerate }: Unif
           className="flex items-center gap-1.5 px-4 py-2 border border-slate-200 hover:border-indigo-500/20 bg-white hover:bg-slate-50 text-xs font-bold text-slate-600 hover:text-slate-900 rounded-xl active:scale-95 transition-all disabled:opacity-50 shrink-0 self-start sm:self-center cursor-pointer shadow-xs"
         >
           <RefreshCw className={`size-3 text-slate-400 ${regeneratePending ? 'animate-spin text-indigo-500' : ''}`} />
-          <span>{regeneratePending ? 'Regenerating Token…' : 'Rotate Token'}</span>
+          <span>{regeneratePending ? 'Regenerating Token…' : 'Replace key'}</span>
         </button>
       </div>
 
@@ -63,7 +63,7 @@ export function UnifiedKeyCard({ apiKey, regeneratePending, onRegenerate }: Unif
             <span className="size-1.5 rounded-full bg-rose-500/80" />
             <span className="size-1.5 rounded-full bg-amber-500/80" />
             <span className="size-1.5 rounded-full bg-emerald-500/80" />
-            <span className="ml-1">Cosmox Key Vault</span>
+            <span className="ml-1">Cosmox Multi LLM</span>
           </div>
           <code className="block font-mono text-xs sm:text-sm text-indigo-300 font-semibold tracking-wider select-all break-all leading-relaxed min-h-[20px]">
             {showKey ? apiKey : masked}
@@ -83,7 +83,7 @@ export function UnifiedKeyCard({ apiKey, regeneratePending, onRegenerate }: Unif
             className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white border-none text-xs font-bold transition-all active:scale-95 cursor-pointer shadow-md shadow-indigo-500/10 whitespace-nowrap"
           >
             {copied ? <Check className="size-3.5 shrink-0" /> : <Copy className="size-3.5 shrink-0" />}
-            <span>{copied ? 'Copied!' : 'Copy Bearer'}</span>
+            <span>{copied ? 'Copied!' : 'Copy key'}</span>
           </button>
         </div>
       </div>

@@ -22,6 +22,8 @@ export class OpenAICompatProvider extends BaseProvider {
    * inference (llama.cpp / vLLM on CPU) can take 30-120s for long prompts. Default 15000. */
   private readonly timeoutMs: number;
 
+  override get catalogUrl() { return this.baseUrl + '/models'; }
+
   constructor(opts: {
     platform: Platform;
     name: string;

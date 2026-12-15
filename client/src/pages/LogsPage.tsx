@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, Fragment } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api'
@@ -51,6 +52,7 @@ export default function LogsPage() {
     refetchInterval: autoPoll ? 4000 : false,
   })
 
+  const queryClient = useQueryClient()
   const handleClearLogs = async (type: 'all' | 'old') => {
     setClearing(true)
     try {
@@ -58,6 +60,7 @@ export default function LogsPage() {
         `/api/analytics/clear?type=${type}`,
         { method: 'DELETE' }
       )
+      void queryClient.invalidateQueries({ queryKey: ['token-usage'] })
       setClearFeedback(res.message || 'Logs updated.')
       setTimeout(() => setClearFeedback(null), 4000)
       refetch()
@@ -210,9 +213,7 @@ export default function LogsPage() {
 
   return (
     <div className="space-y-5 sm:space-y-6 animate-fade-in pb-8 select-none">
-      <PageHeader
-        title="Real-Time Request Debugger Console"
-        description="Stream live completion requests, inspect dynamic provider failover tracebacks, and evaluate multi-LLM latency profiles in real-time."
+      <PageHeader title="Request logs" description="Inspect each request and see which model handled it."
         actions={
           <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
             <button
@@ -440,9 +441,9 @@ export default function LogsPage() {
             <div className="size-12 rounded-2xl bg-indigo-50 border border-indigo-500/10 flex items-center justify-center text-indigo-500 mb-4 shadow-inner animate-pulse">
               <History className="size-5" />
             </div>
-            <h3 className="text-sm font-bold text-slate-700">No request records found</h3>
+            <h3 className="text-sm font-bold text-slate-700">No matching requests</h3>
             <p className="text-xs text-slate-500 mt-1.5 max-w-sm mx-auto leading-relaxed">
-              Ensure API keys are configured properly and dispatch completion queries via the Playground to populate logs.
+              Send a message in Chat to see your first request here.
             </p>
           </div>
         ) : (

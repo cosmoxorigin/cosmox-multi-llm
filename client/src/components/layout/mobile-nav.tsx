@@ -1,3 +1,5 @@
+import { UpdateIcon } from './update-icon'
+import { TokenUsage } from './token-usage'
 import { useState, useEffect } from 'react'
 import { NavLink, useLocation, Link } from 'react-router-dom'
 import {
@@ -7,6 +9,8 @@ import {
   Key,
   Shuffle,
   BarChart3,
+  Layers,
+  BookOpen,
   Activity,
   Plus,
   MessageSquare,
@@ -73,15 +77,11 @@ export function MobileNav({
       {/* Unified Mobile & Tablet Sticky Topbar (< 1024px) */}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-indigo-500/10 px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2 shadow-xs">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="size-7 flex items-center justify-center bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 rounded-lg shrink-0 shadow-xs">
-            <svg className="size-4 text-white" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2L14.85 9.15L22 12L14.85 14.85L12 22L9.15 14.85L2 12L9.15 9.15L12 2Z" />
-            </svg>
-          </div>
+          <img src={import.meta.env.BASE_URL + "orbit.svg"} width="34" alt="" />
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="font-extrabold text-sm tracking-tight text-slate-800 shrink-0">Cosmox</span>
-            <span className="text-slate-300 text-xs">/</span>
-            <span className="text-xs font-bold text-indigo-700 truncate">{currentTitle}</span>
+            <span className="font-extrabold text-sm tracking-tight text-slate-800 shrink-0">Cosmox Multi LLM</span>
+            <span className="hidden sm:inline text-slate-300 text-xs">/</span>
+            <span className="hidden sm:inline text-xs font-bold text-indigo-700 truncate">{currentTitle}</span>
           </div>
         </div>
 
@@ -115,21 +115,18 @@ export function MobileNav({
 
       {/* Slide-out Drawer Panel */}
       <div
-        className={`fixed top-0 left-0 bottom-0 w-[85vw] max-w-[320px] bg-white border-r border-slate-100 z-50 p-5 flex flex-col shadow-2xl transition-transform duration-300 ease-out ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
+        inert={!isOpen}
+        className={`fixed top-0 left-0 bottom-0 w-[85vw] max-w-[320px] overflow-y-auto bg-white border-r border-slate-100 z-50 p-5 flex flex-col transition-transform duration-300 ease-out ${
+          isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full shadow-none invisible'
         }`}
       >
         {/* Drawer Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="size-7 flex items-center justify-center bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 rounded-lg">
-              <svg className="size-4 text-white" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2L14.85 9.15L22 12L14.85 14.85L12 22L9.15 14.85L2 12L9.15 9.15L12 2Z" />
-              </svg>
-            </div>
+            <img src={import.meta.env.BASE_URL + "orbit.svg"} width="34" alt="" />
             <div className="flex flex-col">
-              <span className="font-extrabold text-sm text-slate-800">Cosmox Hub</span>
-              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Multi-LLM Router</span>
+              <span className="font-extrabold text-sm text-slate-800">Cosmox Multi LLM</span>
+              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Workspace</span>
             </div>
           </div>
           <button
@@ -219,22 +216,29 @@ export function MobileNav({
         <div className="pt-4 border-t border-slate-100 shrink-0 space-y-3">
           <nav className="space-y-1">
             <MobileNavItem to="/playground" icon={Terminal} onClick={() => setIsOpen(false)}>
-              AI Playground
+              Chat
+            </MobileNavItem>
+          <MobileNavItem to="/studio" icon={Layers} onClick={() => setIsOpen(false)}>
+              Studio
             </MobileNavItem>
             <MobileNavItem to="/keys" icon={Key} onClick={() => setIsOpen(false)}>
-              API Keys Vault
+              API keys
             </MobileNavItem>
             <MobileNavItem to="/fallback" icon={Shuffle} onClick={() => setIsOpen(false)}>
-              Failover Router
+              Model routing
             </MobileNavItem>
             <MobileNavItem to="/analytics" icon={BarChart3} onClick={() => setIsOpen(false)}>
-              Metrics & Insights
+              Usage
             </MobileNavItem>
             <MobileNavItem to="/logs" icon={Activity} onClick={() => setIsOpen(false)}>
-              Live Debugger
+              Request logs
+            </MobileNavItem>
+          <MobileNavItem to="/docs" icon={BookOpen} onClick={() => setIsOpen(false)}>
+              Documentation
             </MobileNavItem>
           </nav>
 
+          <TokenUsage onNavigate={() => setIsOpen(false)} />
           {/* Gateway Endpoint + DB Size */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl">
@@ -242,6 +246,8 @@ export function MobileNav({
                 <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                 <span className="text-[10px] font-mono text-slate-600 truncate">{endpointUrl}</span>
               </div>
+
+          <UpdateIcon />
               <button
                 onClick={copyEndpoint}
                 className="p-1 rounded-md text-slate-400 hover:text-indigo-600 cursor-pointer shrink-0"

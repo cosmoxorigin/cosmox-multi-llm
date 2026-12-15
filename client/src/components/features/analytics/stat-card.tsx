@@ -51,7 +51,7 @@ export function StatCard({ label, value, className, trend }: StatCardProps) {
       <div className={`absolute left-0 top-3 bottom-3 w-1 rounded-r-lg ${colors.stripe}`} />
 
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[9px] uppercase tracking-wider font-bold text-slate-400 truncate">
+        <span className="text-xs leading-snug font-medium text-slate-600">
           {label}
         </span>
         <div className={`p-1.5 rounded-lg ${colors.bg} ${colors.text} flex items-center justify-center shrink-0`}>

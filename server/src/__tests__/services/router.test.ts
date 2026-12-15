@@ -24,6 +24,25 @@ describe('Router', () => {
     expect(() => routeRequest()).toThrow(/exhausted/i);
   });
 
+  it('respects provider boundaries for shared model IDs and retries', () => {
+    const db = getDb();
+    for (const platform of ['openrouter', 'kilo']) {
+      const { encrypted, iv, authTag } = encrypt('test-' + platform);
+      db.prepare("INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled) VALUES (?, 'test', ?, ?, ?, 'healthy', 1)")
+        .run(platform, encrypted, iv, authTag);
+    }
+    const scope = { platform: 'kilo', modelId: 'nvidia/nemotron-3.5-lightning:free' };
+    const route = routeRequest(100, undefined, undefined, scope);
+    expect(route.platform).toBe(scope.platform);
+    expect(route.modelId).toBe(scope.modelId);
+    const skip = new Set([`kilo:${route.modelId}:${route.keyId}`]);
+    expect(() => routeRequest(100, skip, undefined, scope)).toThrow(/unavailable/);
+    expect(routeRequest(100, skip, undefined, { platform: 'kilo' }).platform).toBe('kilo');
+    db.prepare("UPDATE api_keys SET enabled=0 WHERE platform='kilo'").run();
+    expect(() => routeRequest(100, undefined, undefined, scope)).toThrow(/unavailable/);
+    expect(routeRequest().platform).toBe('openrouter');
+  });
+
   it('should route to highest priority model with available key', () => {
     const db = getDb();
     const { encrypted, iv, authTag } = encrypt('test-groq-key');

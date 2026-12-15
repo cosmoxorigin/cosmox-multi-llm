@@ -1,3 +1,4 @@
+import { Link, useSearchParams } from 'react-router-dom'
 import { useState, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/lib/api'
@@ -6,7 +7,7 @@ import { UnifiedKeyCard } from '@/components/features/keys/unified-key-card'
 import { KeyForm } from '@/components/features/keys/key-form'
 import { ProviderCard } from '@/components/features/keys/provider-card'
 import { PLATFORMS } from '@/lib/platforms'
-import { ShieldCheck, Key, Search, ExternalLink, Plus } from 'lucide-react'
+import { LoaderCircle, ShieldCheck, Key, Search, ExternalLink, Plus } from 'lucide-react'
 import type { ApiKey } from '../../../shared/types'
 
 interface HealthPlatform {
@@ -28,7 +29,9 @@ export default function KeysPage() {
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'configured' | 'unconfigured'>('all')
-  const [selectedPlatform, setSelectedPlatform] = useState<string>('')
+  const [params] = useSearchParams()
+  const [selectedPlatform, setSelectedPlatform] = useState<string>(() =>
+    PLATFORMS.find(p => p.value === params.get('provider'))?.value ?? '')
   const formSectionRef = useRef<HTMLElement>(null)
 
   const { data: keys = [], isLoading } = useQuery<ApiKey[]>({
@@ -36,7 +39,7 @@ export default function KeysPage() {
     queryFn: () => apiFetch('/api/keys'),
   })
 
-  const { data: healthData } = useQuery<HealthData>({
+  const { data: healthData, isError: healthError } = useQuery<HealthData>({
     queryKey: ['health'],
     queryFn: () => apiFetch('/api/health'),
     refetchInterval: 30000,
@@ -55,9 +58,13 @@ export default function KeysPage() {
   const addKey = useMutation({
     mutationFn: (body: { platform: string; key: string; label?: string }) =>
       apiFetch('/api/keys', { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess: () => {
+    onSuccess: (_, {platform}) => {
+      void queryClient.invalidateQueries({queryKey:['studio']})
+      void queryClient.prefetchQuery({ queryKey: ['discover',platform], queryFn: () => apiFetch('/api/studio/discover/' + platform), retry: false })
       queryClient.invalidateQueries({ queryKey: ['keys'] })
       queryClient.invalidateQueries({ queryKey: ['health'] })
+      queryClient.invalidateQueries({ queryKey: ['health-topbar'] })
+      queryClient.invalidateQueries({ queryKey: ['chat-models'] })
       queryClient.invalidateQueries({ queryKey: ['fallback'] })
     },
   })
@@ -67,15 +74,18 @@ export default function KeysPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['keys'] })
       queryClient.invalidateQueries({ queryKey: ['health'] })
+      queryClient.invalidateQueries({ queryKey: ['health-topbar'] })
+      queryClient.invalidateQueries({ queryKey: ['chat-models'] })
       queryClient.invalidateQueries({ queryKey: ['fallback'] })
     },
   })
 
   const checkAll = useMutation({
     mutationFn: () => apiFetch('/api/health/check-all', { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['health'] })
-      queryClient.invalidateQueries({ queryKey: ['keys'] })
+    onSuccess: async () => {
+      await Promise.all(['health', 'health-topbar', 'chat-models', 'keys'].map(
+        key => queryClient.invalidateQueries({ queryKey: [key] })
+      ))
     },
   })
 
@@ -83,12 +93,30 @@ export default function KeysPage() {
     mutationFn: (keyId: number) => apiFetch(`/api/health/check/${keyId}`, { method: 'POST' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['health'] })
+      queryClient.invalidateQueries({ queryKey: ['health-topbar'] })
+      queryClient.invalidateQueries({ queryKey: ['chat-models'] })
       queryClient.invalidateQueries({ queryKey: ['keys'] })
     },
   })
 
   const healthKeyMap = new Map<number, { status: string; lastCheckedAt: string | null }>()
   for (const k of healthData?.keys ?? []) healthKeyMap.set(k.id, k)
+
+  const enabled = keys.filter(key => key.enabled)
+  const states = enabled.map(key => healthKeyMap.get(key.id)?.status ?? key.status)
+  const healthy = states.filter(state => state === 'healthy').length
+  const limited = states.filter(state => state === 'rate_limited').length
+  const disabled = keys.length - enabled.length
+  const summary = checkAll.isError ? 'Check failed. Try again.'
+    : healthError ? 'Status unavailable'
+    : checkAll.isPending ? 'Checking enabled keys...'
+    : !enabled.length ? 'No enabled keys'
+    : [
+        healthy + ' of ' + enabled.length + ' healthy',
+        limited && limited + ' limited',
+        disabled && disabled + ' disabled',
+      ].filter(Boolean).join(' | ')
+  const allHealthy = !healthError && !checkAll.isError && enabled.length > 0 && healthy === enabled.length && !disabled
 
   const allProviders = PLATFORMS.map((p) => {
     const pKeys = keys.filter((k) => k.platform === p.value)
@@ -120,31 +148,30 @@ export default function KeysPage() {
 
   return (
     <div className="space-y-5 sm:space-y-6 animate-fade-in select-none pb-8">
-      <PageHeader
-        title="API Access & Credential Gateways"
-        description="Provision and monitor API authentication keys for downstream LLM provider platforms."
+      <PageHeader title="API keys" description="Connect a provider to start chatting. Use your gateway key for other apps."
         actions={
           keys.length > 0 && (
-            <button
-              onClick={() => checkAll.mutate()}
-              disabled={checkAll.isPending}
-              className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 hover:border-indigo-500/20 text-slate-700 hover:text-indigo-600 rounded-xl text-xs font-bold active:scale-95 transition-all shadow-xs disabled:opacity-50 cursor-pointer min-h-[42px] select-none"
-            >
-              <ShieldCheck className={`size-4 text-indigo-500 ${checkAll.isPending ? 'animate-pulse' : ''}`} />
-              <span>{checkAll.isPending ? 'Verifying health…' : 'Verify Provider Health'}</span>
-            </button>
+            <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-[20px] border border-stone-200 bg-gradient-to-br from-white to-stone-100 p-1.5 pl-4 shadow-sm">
+              <span role="status" className="flex items-center gap-2 text-sm font-medium text-stone-700">
+                <span aria-hidden="true" className={`size-2 rounded-full ${checkAll.isPending ? 'bg-stone-400' : allHealthy ? 'bg-emerald-600' : 'bg-amber-600'}`} />
+                {summary}
+              </span>
+              <button type="button" onClick={() => checkAll.mutate()}
+                disabled={checkAll.isPending || !enabled.length}
+                title="Check all enabled provider keys"
+                className="flex min-h-11 grow cursor-pointer items-center justify-center gap-2 rounded-[15px] bg-stone-900 px-5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-65">
+                {checkAll.isPending ? <LoaderCircle className="size-5 motion-safe:animate-spin" /> : <ShieldCheck className="size-5" />}
+                {checkAll.isPending ? 'Checking...' : checkAll.isError ? 'Retry check' : 'Check health'}
+              </button>
+            </div>
           )
         }
       />
 
-      {/* Access card section */}
-      <UnifiedKeyCard
-        apiKey={unifiedKeyData?.apiKey ?? ''}
-        regeneratePending={regenerateKey.isPending}
-        onRegenerate={() => regenerateKey.mutate()}
-      />
-
-      {/* Add new credentials form */}
+      <p className="mb-4 text-sm text-slate-600">
+        Save another key for the same provider to add a backup. The oldest available key goes first.
+        If it hits a limit, Cosmox tries the next key for the same model. Account-wide quotas may affect all keys.
+      </p>
       <KeyForm
         sectionRef={formSectionRef}
         selectedPlatform={selectedPlatform}
@@ -154,18 +181,31 @@ export default function KeysPage() {
         error={addKey.error as Error | null}
       />
 
+      {addKey.isSuccess && <p role="status" className="mb-5 text-sm">
+        Key saved. <Link className="text-indigo-700 underline" to={'/studio?tab=Models&provider=' + addKey.variables.platform}>Discover models</Link> · <Link className="text-indigo-700 underline" to={'/playground?provider=' + addKey.variables.platform}>
+          Choose a model in Chat →
+        </Link>
+      </p>}
+
+      {/* Access card section */}
+      <UnifiedKeyCard
+        apiKey={unifiedKeyData?.apiKey ?? ''}
+        regeneratePending={regenerateKey.isPending}
+        onRegenerate={() => regenerateKey.mutate()}
+      />
+
       {/* Provider Vaults Header & Filters Toolbar */}
       <section className="space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-              Downstream Provider Vaults
+              Providers
               <span className="text-xs font-mono font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full">
                 {configuredCount} / {PLATFORMS.length}
               </span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Manage keys and monitor operational health across all supported model networks.
+              Select a provider to manage its keys.
             </p>
           </div>
 
@@ -235,7 +275,7 @@ export default function KeysPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6 animate-slide-up">
+          <div className="grid grid-cols-1 md:grid-cols-2 min-[1500px]:grid-cols-3 gap-4 sm:gap-6 animate-slide-up">
             {filteredProviders.map((group) => {
               if (group.isConfigured) {
                 return (
@@ -244,6 +284,7 @@ export default function KeysPage() {
                     label={group.label}
                     platformValue={group.value}
                     keys={group.keys}
+                    onAddBackup={() => handleQuickAdd(group.value)}
                     healthKeyMap={healthKeyMap}
                     onCheck={(id) => checkKey.mutate(id)}
                     onDelete={(id) => deleteKey.mutate(id)}

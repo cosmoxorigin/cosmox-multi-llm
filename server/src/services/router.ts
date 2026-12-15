@@ -41,9 +41,6 @@ export interface RouteResult {
   displayName: string;
 }
 
-// Round-robin index per platform
-const roundRobinIndex = new Map<string, number>();
-
 // ── Dynamic priority: track 429s per model and demote accordingly ──
 // Key: model_db_id → { count, lastHit, penalty }
 const rateLimitPenalties = new Map<number, { count: number; lastHit: number; penalty: number }>();
@@ -131,7 +128,10 @@ export function getAllPenalties(): Array<{ modelDbId: number; count: number; pen
  * @param skipKeys - set of "platform:modelId:keyId" to skip (failed on this request)
  * @param preferredModelDbId - try this model first (sticky session)
  */
-export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, preferredModelDbId?: number): RouteResult {
+export function routeRequest(
+  estimatedTokens = 1000, skipKeys?: Set<string>, preferredModelDbId?: number,
+  scope?: { platform: string; modelId?: string },
+): RouteResult {
   const db = getDb();
 
   // Get fallback chain ordered by priority
@@ -162,6 +162,8 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
     // Get model details
     const model = db.prepare('SELECT * FROM models WHERE id = ? AND enabled = 1').get(entry.model_db_id) as ModelRow | undefined;
     if (!model) continue;
+    if (scope && (model.platform !== scope.platform ||
+        (scope.modelId !== undefined && model.model_id !== scope.modelId))) continue;
 
     // Check if we have a provider for this platform
     const provider = getProvider(model.platform as any);
@@ -169,7 +171,7 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
 
     // Get all healthy, enabled keys for this platform
     const keys = db.prepare(
-      'SELECT * FROM api_keys WHERE platform = ? AND enabled = 1 AND status != ?'
+      'SELECT * FROM api_keys WHERE platform = ? AND enabled = 1 AND status != ? ORDER BY id ASC'
     ).all(model.platform, 'invalid') as KeyRow[];
 
     if (keys.length === 0) continue;
@@ -182,14 +184,8 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
       tpd: model.tpd_limit,
     };
 
-    // Try all keys for this model before giving up on it
-    const rrKey = `${model.platform}:${model.model_id}`;
-    let idx = roundRobinIndex.get(rrKey) ?? 0;
-
-    for (let attempt = 0; attempt < keys.length; attempt++) {
-      const key = keys[idx % keys.length];
-      idx++;
-
+    // Oldest eligible key is primary. Later keys are ordered backups.
+    for (const key of keys) {
       const skipId = `${model.platform}:${model.model_id}:${key.id}`;
       if (skipKeys?.has(skipId)) continue;
 
@@ -200,7 +196,6 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
       if (!canUseTokens(model.platform, model.model_id, key.id, estimatedTokens, limits)) continue;
 
       // We found a working key for this model!
-      roundRobinIndex.set(rrKey, idx);
       const decryptedKey = decrypt(key.encrypted_key, key.iv, key.auth_tag);
 
       return {
@@ -214,16 +209,11 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
       };
     }
 
-    // If we reach here, this specific model has NO available keys.
-    // Update round-robin index even if we failed so we don't get stuck.
-    roundRobinIndex.set(rrKey, idx);
-    
-    // We don't explicitly penalize the model here because the fact that we 
-    // couldn't find a key means we will naturally move to the next model 
-    // in the `sortedChain` for THIS specific request.
   }
 
-  const err = new Error('All models exhausted. Add more API keys or wait for rate limits to reset.') as any;
+  const err = new Error(scope
+    ? 'Selected route unavailable. Check the key, model routing and quota, or choose Auto.'
+    : 'All models exhausted. Add more API keys or wait for rate limits to reset.') as any;
   err.status = 429;
   throw err;
 }

@@ -9,11 +9,13 @@ import { apiFetch } from '@/lib/api'
 import { getGatewayBaseUrl } from '@/lib/platforms'
 
 const ROUTE_NAMES: Record<string, string> = {
-  '/playground': 'AI Playground',
-  '/keys': 'API Keys Vault',
-  '/fallback': 'Failover Router',
-  '/analytics': 'Metrics & Insights',
-  '/logs': 'Live Debugger',
+  '/playground': 'Chat',
+  '/keys': 'API keys',
+  '/fallback': 'Model routing',
+  '/analytics': 'Usage',
+  '/studio': 'Studio',
+  '/docs': 'Documentation',
+  '/logs': 'Request logs',
 }
 
 export function PageLayout({ children }: { children: React.ReactNode }) {
@@ -47,16 +49,10 @@ export function PageLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className={`bg-[#FAF9FC] text-slate-800 relative overflow-x-clip flex flex-col lg:flex-row antialiased ${
+      className={`workspace bg-slate-50 text-slate-800 relative overflow-x-clip flex flex-col lg:flex-row antialiased ${
         isFixedWorkspace ? 'h-dvh overflow-y-hidden' : 'min-h-dvh'
       }`}
     >
-      {/* Background ambient texture */}
-      <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden bg-[#FAF9FC]">
-        <div className="absolute -top-40 right-1/4 w-[600px] h-[600px] bg-gradient-to-br from-indigo-500/[0.03] to-purple-500/[0.02] rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/2 -left-40 w-[500px] h-[500px] bg-gradient-to-tr from-pink-500/[0.02] to-indigo-500/[0.02] rounded-full blur-3xl pointer-events-none" />
-      </div>
-
       {/* Desktop Sidebar at lg+ (1024px+); Mobile/Tablet Drawer below lg */}
       <Sidebar />
       <MobileNav
@@ -73,7 +69,7 @@ export function PageLayout({ children }: { children: React.ReactNode }) {
         } ${sidebarCollapsed ? 'lg:ml-0' : 'lg:ml-[244px]'}`}
       >
         {/* Desktop Top Control & Status Strip (lg+) */}
-        <header className="hidden lg:flex sticky top-0 z-20 backdrop-blur-md bg-white/80 border-b border-indigo-500/[0.07] px-5 xl:px-7 py-2 items-center justify-between gap-4 select-none shrink-0">
+        <header className="gateway-bar hidden lg:flex sticky top-0 z-20 backdrop-blur-md bg-white/80 border-b border-indigo-500/[0.07] px-5 xl:px-7 py-2 items-center justify-between gap-4 select-none shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             {sidebarCollapsed && (
               <button
@@ -87,7 +83,7 @@ export function PageLayout({ children }: { children: React.ReactNode }) {
             )}
 
             <div className="flex items-center gap-2 text-xs font-semibold truncate">
-              <span className="text-slate-400">Cosmox</span>
+              <span className="text-slate-400">Cosmox Multi LLM</span>
               <span className="text-slate-300">/</span>
               <span className="text-slate-800 font-bold bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-800 bg-clip-text text-transparent truncate">
                 {currentTitle}
@@ -124,7 +120,7 @@ export function PageLayout({ children }: { children: React.ReactNode }) {
             >
               <ShieldCheck className="size-3.5 text-indigo-600 shrink-0" />
               <span>
-                {configuredProviders} Provider{configuredProviders === 1 ? '' : 's'} Active
+                {configuredProviders} provider{configuredProviders === 1 ? '' : 's'} configured
               </span>
             </Link>
           </div>
@@ -132,7 +128,7 @@ export function PageLayout({ children }: { children: React.ReactNode }) {
 
         {/* Content container */}
         <div
-          className={`flex-1 w-full min-w-0 max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 flex flex-col ${
+          className={`surface flex-1 w-full min-w-0 max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 flex flex-col ${
             isFixedWorkspace ? 'min-h-0 py-2.5 sm:py-3.5 lg:py-4 overflow-hidden' : 'py-3 sm:py-4 lg:py-5'
           }`}
         >

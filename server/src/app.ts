@@ -1,3 +1,4 @@
+import { studio } from './routes/studio.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -48,6 +49,17 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
 
   // API routes
+  app.use('/api', (req, res, next) => {
+    if (req.path === '/ping') return next();
+    const origin = req.headers.origin;
+    if (!['localhost','127.0.0.1','[::1]'].includes(req.hostname) ||
+        (origin && origin !== 'http://' + req.headers.host && !allowedCorsOrigins.has(origin))) {
+      res.status(403).json({ error: { message: 'Local dashboard only' } });
+      return;
+    }
+    next();
+  });
+  app.use('/api/studio', studio);
   app.use('/api/keys', keysRouter);
   app.use('/api/models', modelsRouter);
   app.use('/api/fallback', fallbackRouter);

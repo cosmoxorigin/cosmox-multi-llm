@@ -149,9 +149,7 @@ export default function FallbackPage() {
 
   return (
     <div className="space-y-5 sm:space-y-6 animate-fade-in select-none pb-8">
-      <PageHeader
-        title="Intelligent Failover Routing Chain"
-        description="Establish model routing hierarchies. When an active downstream provider encounters rate limits or service outages, the failover engine sequentially shifts request streams down the prioritized chain."
+      <PageHeader title="Model routing" description="Drag models into priority order. If one fails, the next model takes over."
         actions={
           <div className="flex gap-1 flex-wrap items-center bg-white border border-slate-200 p-1 rounded-xl shadow-xs min-h-[44px] w-full sm:w-auto">
             <button
@@ -161,7 +159,7 @@ export default function FallbackPage() {
               title="Sort chain prioritizing highest intelligence reasoning benchmarks"
             >
               <Brain className="size-3.5 text-purple-500 shrink-0" />
-              <span>Intel Presets</span>
+              <span>Quality</span>
             </button>
             <button
               onClick={() => sortMutation.mutate('speed')}
@@ -170,7 +168,7 @@ export default function FallbackPage() {
               title="Sort chain prioritizing lowest latency endpoints"
             >
               <Zap className="size-3.5 text-indigo-500 shrink-0" />
-              <span>Speed Presets</span>
+              <span>Speed</span>
             </button>
             <button
               onClick={() => sortMutation.mutate('budget')}
@@ -179,7 +177,7 @@ export default function FallbackPage() {
               title="Sort chain prioritizing maximum free token quotas"
             >
               <Coins className="size-3.5 text-emerald-500 shrink-0" />
-              <span>Budget Presets</span>
+              <span>Budget</span>
             </button>
           </div>
         }
@@ -194,7 +192,7 @@ export default function FallbackPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-2.5">
             <h2 className="text-sm font-bold text-slate-800 flex items-center gap-2 flex-wrap">
-              Prioritized Failover Queue
+              Model priority
               <span className="text-xs font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full">
                 {enabledCount} / {configuredEntries.length} Active
               </span>
@@ -279,13 +277,13 @@ export default function FallbackPage() {
             <div className="size-12 rounded-2xl bg-indigo-50 border border-indigo-500/10 flex items-center justify-center text-indigo-500 mb-4 shadow-inner animate-pulse">
               <Shuffle className="size-5" />
             </div>
-            <h3 className="text-sm font-bold text-slate-700">No Routing Chains Active</h3>
+            <h3 className="text-sm font-bold text-slate-700">No models connected</h3>
             <p className="text-xs text-slate-500 mt-1.5 max-w-sm mx-auto leading-relaxed">
-              Add your API credentials on the{' '}
+
               <Link to="/keys" className="text-indigo-600 font-bold hover:underline">
-                Credentials Hub
+                Add an API key
               </Link>{' '}
-              first to activate failover routing queues.
+              to choose your models.
             </p>
           </div>
         ) : displayEntries.length === 0 ? (

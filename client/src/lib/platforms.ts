@@ -173,7 +173,8 @@ export const PLATFORMS: PlatformMeta[] = [
   },
   {
     value: 'kilo',
-    label: 'Kilo Gateway (anon ok)',
+    docsUrl: 'https://kilo.ai/docs/gateway',
+    label: 'Kilo Gateway',
     hex: '#7C3AED',
     bg: 'bg-violet-50/70',
     border: 'border-violet-500/15',
@@ -184,7 +185,8 @@ export const PLATFORMS: PlatformMeta[] = [
   },
   {
     value: 'pollinations',
-    label: 'Pollinations (anon ok)',
+    docsUrl: 'https://enter.pollinations.ai/',
+    label: 'Pollinations',
     hex: '#A800F7',
     bg: 'bg-fuchsia-50/70',
     border: 'border-fuchsia-500/15',
@@ -195,7 +197,8 @@ export const PLATFORMS: PlatformMeta[] = [
   },
   {
     value: 'llm7',
-    label: 'LLM7 (anon ok)',
+    docsUrl: 'https://llm7.io/',
+    label: 'LLM7',
     hex: '#0EA5E9',
     bg: 'bg-sky-50/70',
     border: 'border-sky-500/15',
@@ -218,7 +221,7 @@ export const PLATFORMS: PlatformMeta[] = [
   },
   {
     value: 'ovh',
-    label: 'OVHcloud AI (anon ok)',
+    label: 'OVHcloud AI',
     docsUrl: 'https://www.ovhcloud.com/en/public-cloud/ai-endpoints/',
     hex: '#0018A8',
     bg: 'bg-blue-50/70',

@@ -141,7 +141,7 @@ print(response.choices[0].message.content)`
           <div className="flex flex-col min-w-0">
             <h3 className="text-sm font-bold text-slate-800">Integration Code Snippets</h3>
             <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-              Copy and paste this structured request block to integrate Cosmox into your application.
+              Use this example to connect your app to Cosmox Multi LLM.
             </p>
           </div>
           <button

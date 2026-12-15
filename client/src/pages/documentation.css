@@ -1,0 +1,37 @@
+.docs {width:min(100%,960px);margin:0 auto 48px;font-size:15px;line-height:1.65;color:#49494e}
+.docs nav,.doc-links {display:flex;flex-wrap:wrap;gap:8px}
+.docs nav {margin-bottom:22px}
+.docs nav a {padding:9px 15px;border-radius:24px;font-size:14px;color:#424247;background:#f5f5f7}
+.docs nav a:hover {background:#e9e9ed}
+.docs nav a[aria-current] {background:#1d1d1f;color:white}
+.docs article {border:1px solid #e5e5e9;border-radius:22px;padding:clamp(16px,4vw,42px);background:white}
+.docs h2,.docs h3,.docs strong {color:#1d1d1f;letter-spacing:-.035em;font-weight:500}
+.docs h2 {font-size:25px;line-height:1.2;margin-bottom:16px}
+.docs h3 {font-size:19px;margin-top:26px}
+.docs p {margin:8px 0 16px;overflow-wrap:anywhere}
+.docs ol {list-style:decimal;padding-left:24px}
+.docs li {margin:14px 0;padding-left:7px}
+.docs li::marker {color:#0066cc;font-weight:500}
+.docs article a,.docs button {color:#0066cc;font-weight:500;cursor:pointer}
+.docs article a:hover,.docs button:hover {text-decoration:underline}
+.doc-links {gap:12px 25px}
+.doc-links a,.docs button,.doc-search,.docs summary {display:flex;align-items:center;gap:8px}
+.docs details {border-top:1px solid #e6e6ea}
+.docs details[open] {padding-bottom:18px}
+.docs summary {padding:16px 0;cursor:pointer;font-weight:500;color:#1d1d1f}
+.docs summary small {margin-left:auto;white-space:nowrap;font-weight:400;color:#606069}
+.docs summary svg {flex-shrink:0}
+.docs summary svg:only-child {margin-left:auto}
+.docs details[open] summary svg:last-child {transform:rotate(180deg)}
+.doc-search {padding:12px 16px;background:#f5f5f7;border-radius:14px;margin:18px 0}
+.doc-search input {width:100%;min-width:0}
+.doc-example {background:#f5f5f7;border-radius:14px;padding:14px 18px;margin:16px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.doc-example pre {grid-row:1;overflow-x:auto;padding-bottom:4px;font-size:13px;color:#212633}
+.doc-example button {grid-column:2;font-size:13px}
+@media(max-width:600px){
+  .docs {font-size:14px}
+  .docs nav a {font-size:13px;padding:9px 12px}
+  .doc-example {display:flex;flex-direction:column}
+  .doc-example pre {max-width:100%}
+  .docs summary {font-size:13px}
+}

@@ -54,6 +54,7 @@ interface ProviderCardProps {
   platformValue: string
   keys: ApiKey[]
   healthKeyMap: Map<number, { status: string; lastCheckedAt: string | null }>
+  onAddBackup: () => void
   onCheck: (id: number) => void
   onDelete: (id: number) => void
   checkPending: boolean
@@ -65,6 +66,7 @@ export function ProviderCard({
   platformValue,
   keys,
   healthKeyMap,
+  onAddBackup,
   onCheck,
   onDelete,
   checkPending,
@@ -95,7 +97,7 @@ export function ProviderCard({
 
       {/* List of keys under this platform */}
       <div className="flex-1 space-y-3">
-        {keys.map((k) => {
+        {[...keys].sort((a,b) => a.id - b.id).map((k, index) => {
           const h = healthKeyMap.get(k.id)
           const status = h?.status ?? k.status
           const lastChecked = h?.lastCheckedAt
@@ -107,7 +109,9 @@ export function ProviderCard({
               key={k.id}
               className={`flex flex-col gap-3 p-3.5 rounded-2xl border ${meta.bg} ${meta.border} transition-all duration-300 shadow-xs relative group/key`}
             >
-              {/* Row content */}
+              <span className="text-xs font-medium text-slate-700">
+                {index === 0 ? 'Primary' : 'Backup ' + index}{!k.enabled && ' · Disabled'}
+              </span>
               <div className="flex items-center gap-2 min-w-0">
                 <div className="relative flex size-2 shrink-0">
                   <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 ${meta.dot}`} />
@@ -165,6 +169,7 @@ export function ProviderCard({
             </div>
           )
         })}
+        <button type="button" onClick={onAddBackup} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-indigo-700 hover:bg-indigo-50 cursor-pointer">+ Add backup key</button>
       </div>
     </div>
   )

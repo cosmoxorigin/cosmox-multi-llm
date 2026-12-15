@@ -17,7 +17,7 @@ const PLATFORMS = [
 
 const addKeySchema = z.object({
   platform: z.enum(PLATFORMS),
-  key: z.string().min(1),
+  key: z.string().trim().min(1),
   label: z.string().optional(),
 });
 
@@ -53,14 +53,24 @@ keysRouter.get('/', (_req: Request, res: Response) => {
 keysRouter.post('/', (req: Request, res: Response) => {
   const parsed = addKeySchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: { message: parsed.error.errors.map(e => e.message).join(', ') } });
+    res.status(400).json({ error: { message: parsed.error.issues.map(e => e.message).join(', ') } });
     return;
   }
 
   const { platform, key, label } = parsed.data;
-  const { encrypted, iv, authTag } = encrypt(key);
-
   const db = getDb();
+  const existing = db.prepare('SELECT encrypted_key, iv, auth_tag FROM api_keys WHERE platform = ?')
+    .all(platform) as { encrypted_key: string; iv: string; auth_tag: string }[];
+  for (const row of existing) {
+    let saved: string;
+    try { saved = decrypt(row.encrypted_key, row.iv, row.auth_tag); }
+    catch { continue; }
+    if (saved === key) {
+      res.status(409).json({ error: { message: 'This key is already saved. Use a different key for backup.' } });
+      return;
+    }
+  }
+  const { encrypted, iv, authTag } = encrypt(key);
   const result = db.prepare(`
     INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
     VALUES (?, ?, ?, ?, ?, 'unknown', 1)

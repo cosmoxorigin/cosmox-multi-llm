@@ -202,9 +202,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-5 sm:space-y-6 animate-fade-in pb-8 select-none">
-      <PageHeader
-        title="Routing & Failover Analytics Console"
-        description="Observe real-time failover request metrics, model routing timelines, token budgets, and latency performance charts."
+      <PageHeader title="Usage" description="Track requests, token usage and response times."
         actions={
           <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs min-h-[42px] items-center">
             {(['24h', '7d', '30d'] as TimeRange[]).map((r) => (
@@ -226,13 +224,13 @@ export default function AnalyticsPage() {
 
       <div className="space-y-5 sm:space-y-6">
         {/* Metric summary boxes grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-          <StatCard label="Total Requests" value={summary?.totalRequests ?? 0} trend="+12%" />
-          <StatCard label="Success Rate" value={`${summary?.successRate ?? 0}%`} trend="stable" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 min-[1680px]:grid-cols-6 gap-3 sm:gap-4">
+          <StatCard label="Total Requests" value={summary?.totalRequests ?? 0} />
+          <StatCard label="Success Rate" value={`${summary?.successRate ?? 0}%`} />
           <StatCard label="Input Tokens" value={formatTokens(summary?.totalInputTokens)} />
           <StatCard label="Output Tokens" value={formatTokens(summary?.totalOutputTokens)} />
           <StatCard label="Avg Latency" value={`${summary?.avgLatencyMs ?? 0} ms`} />
-          <StatCard label="Est. Savings" value={`$${calculatedSavings}`} trend="+14%" />
+          <StatCard label="Est. Savings" value={`$${calculatedSavings}`} />
         </div>
 
         {/* Cost savings & Gateway Health Deck */}
@@ -250,23 +248,23 @@ export default function AnalyticsPage() {
                 <h3 className="text-xs uppercase tracking-wider font-bold text-slate-500">Savings Calculator</h3>
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed max-w-xs font-medium">
-                Adjust the pricing slider to evaluate savings compared to traditional proprietary endpoint models.
+                Set a price per million tokens to estimate savings.
               </p>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-slate-50/70 border border-slate-200/60 rounded-2xl p-2 sm:p-2.5 text-center select-none">
               <div className="flex flex-col min-w-0 px-0.5">
-                <span className="text-[8px] uppercase tracking-wider font-extrabold text-slate-400 whitespace-nowrap">Proprietary</span>
+                <span className="text-[8px] uppercase tracking-wider font-extrabold text-slate-400 whitespace-nowrap">Paid</span>
                 <span className="text-[11px] font-bold text-slate-600 mt-1 font-mono truncate">
                   ${((accumulatedTokens / 1_000_000) * pricingSlider).toFixed(3)}
                 </span>
               </div>
               <div className="flex flex-col min-w-0 border-x border-slate-200/70 px-0.5">
-                <span className="text-[8px] uppercase tracking-wider font-extrabold text-slate-400 whitespace-nowrap">Cosmox</span>
+                <span className="text-[8px] uppercase tracking-wider font-extrabold text-slate-400 text-balance">Cosmox Multi LLM</span>
                 <span className="text-[11px] font-black text-emerald-600 mt-1 font-mono">$0.000</span>
               </div>
               <div className="flex flex-col min-w-0 px-0.5">
-                <span className="text-[8px] uppercase tracking-wider font-extrabold text-slate-400 whitespace-nowrap">Net Saved</span>
+                <span className="text-[8px] uppercase tracking-wider font-extrabold text-slate-400 whitespace-nowrap">Saved</span>
                 <span className="text-[11px] font-black text-indigo-600 mt-1 font-mono truncate">
                   ${((accumulatedTokens / 1_000_000) * pricingSlider).toFixed(3)}
                 </span>
@@ -323,17 +321,17 @@ export default function AnalyticsPage() {
                   <Activity className="size-4.5" />
                 </div>
                 <h3 className="text-xs uppercase tracking-wider font-bold text-slate-500">
-                  Gateway Routing Nodes ({activePlatforms.length})
+                  Connected providers ({activePlatforms.length})
                 </h3>
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
-                Monitor operational status, credentials metrics, and active response flows inside the routing gateway.
+                Check provider availability and recent activity.
               </p>
             </div>
 
             {activePlatforms.length === 0 ? (
               <div className="flex-1 flex items-center justify-center p-6 bg-slate-50/40 border border-dashed border-slate-200 rounded-2xl min-h-[120px] text-[11px] font-bold text-slate-400 select-none uppercase tracking-wide w-full text-center">
-                No active routing nodes. Add keys in Credentials Hub.
+                No providers yet. Connect one on the API keys page.
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4 w-full">

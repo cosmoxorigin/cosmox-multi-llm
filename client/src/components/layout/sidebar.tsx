@@ -1,10 +1,14 @@
+import { UpdateIcon } from './update-icon'
+import { TokenUsage } from './token-usage'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  Terminal,
+
   Key,
   Shuffle,
   BarChart3,
+  Layers,
+  BookOpen,
   Activity,
   Plus,
   MessageSquare,
@@ -40,28 +44,17 @@ export function Sidebar() {
   const hasHistory = threads.length > 0
 
   return (
-    <aside
-      className={`w-[244px] h-dvh fixed top-0 hidden lg:flex flex-col bg-white/90 backdrop-blur-md border-r border-indigo-500/10 shadow-[2px_0_40px_rgba(99,102,241,0.015)] z-30 transition-all duration-300 ease-out select-none ${
+    <aside inert={sidebarCollapsed}
+      className={`rail w-[244px] h-dvh fixed top-0 hidden lg:flex flex-col bg-white/90 backdrop-blur-md border-r border-indigo-500/10 shadow-[2px_0_40px_rgba(99,102,241,0.015)] z-30 transition-all duration-300 ease-out select-none ${
         sidebarCollapsed ? 'left-[-244px] opacity-0 pointer-events-none' : 'left-0'
       }`}
     >
       {/* Brand Header with Sparkle & Collapse Trigger */}
       <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0 select-none">
         <div className="flex items-center gap-2.5">
-          <div className="relative size-7 flex items-center justify-center bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 rounded-lg shadow-sm">
-            <svg className="size-4 text-white" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2L14.85 9.15L22 12L14.85 14.85L12 22L9.15 14.85L2 12L9.15 9.15L12 2Z" />
-            </svg>
-            <span className="absolute -inset-1 bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 rounded-lg blur-md opacity-25 animate-pulse" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-extrabold tracking-tight text-sm text-slate-800 font-sans">Cosmox</span>
-            <span className="text-[8.5px] text-slate-400 font-bold tracking-widest uppercase -mt-0.5 font-sans">
-              Multi-LLM Hub
-            </span>
-          </div>
+          <img src={import.meta.env.BASE_URL + "orbit.svg"} width="34" alt="" />
+          <strong className="brand">Cosmox Multi LLM</strong>
         </div>
-
         <button
           onClick={toggleSidebar}
           className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-all cursor-pointer"
@@ -72,22 +65,44 @@ export function Sidebar() {
         </button>
       </div>
 
-      {/* Main Body: New Chat & Chat History Threads List */}
+      {/* Main Body: New chat & Chat History Threads List */}
       <div className="flex-1 min-h-0 flex flex-col p-3 space-y-2.5">
         <button
           onClick={newChat}
-          className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-600 hover:from-indigo-500 hover:via-purple-500 hover:to-violet-500 hover:shadow-md active:scale-95 transition-all text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm shadow-indigo-500/10 cursor-pointer shrink-0 h-[36px]"
+          className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-600 hover:from-indigo-500 hover:via-purple-500 hover:to-violet-500 hover:shadow-md active:scale-95 transition-all text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm shadow-indigo-500/10 cursor-pointer shrink-0 h-10 new-chat"
         >
           <Plus className="size-4" />
-          <span>New Chat</span>
+          <span>New chat</span>
         </button>
 
-        <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar select-none">
+        <nav className="space-y-0.5">
+          <SidebarNavItem to="/playground" icon={MessageSquare} activeColor="text-indigo-600">
+            Chat
+          </SidebarNavItem>
+          <SidebarNavItem to="/studio" icon={Layers} activeColor="text-indigo-600">
+            Studio
+          </SidebarNavItem>
+          <SidebarNavItem to="/keys" icon={Key} activeColor="text-purple-600">
+            API keys
+          </SidebarNavItem>
+          <SidebarNavItem to="/fallback" icon={Shuffle} activeColor="text-emerald-600">
+            Model routing
+          </SidebarNavItem>
+          <SidebarNavItem to="/analytics" icon={BarChart3} activeColor="text-pink-600">
+            Usage
+          </SidebarNavItem>
+          <SidebarNavItem to="/logs" icon={Activity} activeColor="text-amber-600">
+            Request logs
+          </SidebarNavItem>
+          <SidebarNavItem to="/docs" icon={BookOpen} activeColor="text-amber-600">
+            Documentation
+          </SidebarNavItem>
+        </nav>
+        <h2 className="recents">Recent chats</h2>
+        <div className="threads flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar select-none">
           {!hasHistory ? (
-            <div className="text-center py-6 text-[11px] font-semibold text-slate-400 leading-relaxed px-2.5 bg-slate-50/50 border border-dashed border-slate-200/80 rounded-xl">
-              No conversations yet.
-              <br />
-              Initiate a query to save logs.
+            <div className="no-chats text-center py-6 text-[11px] font-semibold text-slate-400 leading-relaxed px-2.5 bg-slate-50/50 border border-dashed border-slate-200/80 rounded-xl">
+              No chats yet
             </div>
           ) : (
             Object.keys(grouped).map((groupName) => {
@@ -149,25 +164,10 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* Bottom Unified Navigation Deck */}
+      <TokenUsage />
+      {/* Gateway status */}
       <div className="p-3 border-t border-slate-100 bg-slate-50/30 space-y-2 shrink-0 select-none">
-        <nav className="space-y-0.5">
-          <SidebarNavItem to="/playground" icon={Terminal} activeColor="text-indigo-600">
-            AI Playground
-          </SidebarNavItem>
-          <SidebarNavItem to="/keys" icon={Key} activeColor="text-purple-600">
-            API Keys Vault
-          </SidebarNavItem>
-          <SidebarNavItem to="/fallback" icon={Shuffle} activeColor="text-emerald-600">
-            Failover Router
-          </SidebarNavItem>
-          <SidebarNavItem to="/analytics" icon={BarChart3} activeColor="text-pink-600">
-            Metrics & Insights
-          </SidebarNavItem>
-          <SidebarNavItem to="/logs" icon={Activity} activeColor="text-amber-600">
-            Live Debugger
-          </SidebarNavItem>
-        </nav>
+
 
         {/* Compact Combined Status Bar */}
         <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-100 bg-white/85 shadow-xs relative overflow-hidden pl-3.5 select-none">
@@ -178,7 +178,7 @@ export function Sidebar() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
             </span>
             <span className="text-[10px] font-bold text-slate-600 tracking-wide uppercase truncate">
-              Operational
+              {healthData ? 'Gateway online' : 'Checking…'}
             </span>
           </div>
           <span
@@ -188,6 +188,8 @@ export function Sidebar() {
             <Database className="size-2.5 text-indigo-500" />
             {healthData?.dbSize || '...'}
           </span>
+          <UpdateIcon />
+
         </div>
       </div>
     </aside>
@@ -209,7 +211,7 @@ function SidebarNavItem({
     <NavLink
       to={to}
       className={({ isActive }) =>
-        `group flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer relative overflow-hidden ${
+        `group flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-bold transition-all border cursor-pointer relative overflow-hidden ${
           isActive
             ? 'bg-indigo-50/90 text-indigo-700 border-indigo-500/15 shadow-xs pl-3.5'
             : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/60 border-transparent'

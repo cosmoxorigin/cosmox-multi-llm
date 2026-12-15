@@ -123,6 +123,11 @@ export function isOnCooldown(platform: string, modelId: string, keyId: number): 
   return true;
 }
 
+export function cooldownSeconds(platform: string, modelId: string, keyId: number) {
+  const until = cooldowns.get(platform + ':' + modelId + ':' + keyId + ':cooldown') ?? 0;
+  return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+}
+
 export function getRateLimitStatus(
   platform: string,
   modelId: string,
@@ -140,8 +145,9 @@ export function getRateLimitStatus(
   const tpmW = getWindow(`${platform}:${modelId}:${keyId}:tpm`);
   tpmW.tokenTimestamps = tpmW.tokenTimestamps.filter(t => t.ts > now - MINUTE);
   const tpmUsed = tpmW.tokenTimestamps.reduce((sum, t) => sum + t.tokens, 0);
-
+  const daily = getWindow(platform + ':' + modelId + ':' + keyId + ':tpd').tokenTimestamps.filter(t => t.ts > now - DAY);
   return {
+    tpd: { used: daily.reduce((sum,t)=>sum+t.tokens,0), limit: limits.tpd },
     rpm: { used: rpmW.timestamps.length, limit: limits.rpm },
     rpd: { used: rpdW.timestamps.length, limit: limits.rpd },
     tpm: { used: tpmUsed, limit: limits.tpm },

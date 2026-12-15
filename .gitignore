@@ -8,3 +8,6 @@ server/data/
 .env
 .env.local
 .DS_Store
+
+client/src/fonts/Gotham-*
+*.dpapi
