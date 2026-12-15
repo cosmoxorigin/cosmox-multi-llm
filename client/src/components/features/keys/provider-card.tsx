@@ -54,6 +54,9 @@ interface ProviderCardProps {
   platformValue: string
   keys: ApiKey[]
   healthKeyMap: Map<number, { status: string; lastCheckedAt: string | null }>
+  onPrimary: (id: number, preferred: boolean) => void
+  savingPrimary: boolean
+  primaryError?: string
   onAddBackup: () => void
   onCheck: (id: number) => void
   onDelete: (id: number) => void
@@ -66,6 +69,7 @@ export function ProviderCard({
   platformValue,
   keys,
   healthKeyMap,
+  onPrimary, savingPrimary, primaryError,
   onAddBackup,
   onCheck,
   onDelete,
@@ -97,7 +101,8 @@ export function ProviderCard({
 
       {/* List of keys under this platform */}
       <div className="flex-1 space-y-3">
-        {[...keys].sort((a,b) => a.id - b.id).map((k, index) => {
+        {primaryError && <p role="alert" className="text-sm text-red-700">{primaryError}</p>}
+        {[...keys].sort((a,b) => Number(!!b.preferred)-Number(!!a.preferred)||a.id-b.id).map((k, index) => {
           const h = healthKeyMap.get(k.id)
           const status = h?.status ?? k.status
           const lastChecked = h?.lastCheckedAt
@@ -109,9 +114,17 @@ export function ProviderCard({
               key={k.id}
               className={`flex flex-col gap-3 p-3.5 rounded-2xl border ${meta.bg} ${meta.border} transition-all duration-300 shadow-xs relative group/key`}
             >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs font-medium text-slate-700">
-                {index === 0 ? 'Primary' : 'Backup ' + index}{!k.enabled && ' · Disabled'}
+                {index === 0 ? k.preferred ? 'Primary · Selected' : 'Primary · Auto' : 'Backup ' + index}{!k.enabled && ' · Disabled'}
               </span>
+              {(keys.length>1 || k.preferred) && <button type="button"
+                className="rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 cursor-pointer disabled:opacity-50"
+                disabled={savingPrimary || (!k.preferred && (!k.enabled || status==='invalid'))}
+                onClick={()=>onPrimary(k.id,!k.preferred)}>
+                {k.preferred?'Use auto':'Make primary'}
+              </button>}
+              </div>
               <div className="flex items-center gap-2 min-w-0">
                 <div className="relative flex size-2 shrink-0">
                   <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-60 ${meta.dot}`} />

@@ -121,16 +121,19 @@ register(new OpenAICompatProvider({
   platform: 'kilo',
   name: 'Kilo Gateway',
   baseUrl: 'https://api.kilo.ai/api/gateway/v1',
+  allowAnonymous: true,
 }));
 
 // Pollinations — OpenAI-compatible, anonymous tier. The chat completions
 // endpoint lives at `/openai/v1/chat/completions` (NOT `/v1/...` — the
-// `/openai` prefix is mandatory). Public model list returns one anonymous
-// model (`openai-fast` = GPT-OSS 20B on OVH, tools=true).
+// `/openai` prefix is mandatory). Public model list lives at `/models`.
 register(new OpenAICompatProvider({
   platform: 'pollinations',
   name: 'Pollinations',
   baseUrl: 'https://text.pollinations.ai/openai/v1',
+  catalogUrl: 'https://text.pollinations.ai/models',
+  validateUrl: 'https://text.pollinations.ai/models',
+  allowAnonymous: true,
 }));
 
 // LLM7.io — OpenAI-compatible aggregator. 100 req/hr free; anonymous access
@@ -141,6 +144,7 @@ register(new OpenAICompatProvider({
   platform: 'llm7',
   name: 'LLM7',
   baseUrl: 'https://api.llm7.io/v1',
+  allowAnonymous: true,
 }));
 
 // OVHcloud AI Endpoints — OpenAI-compatible, anonymous free tier
@@ -152,6 +156,7 @@ register(new OpenAICompatProvider({
   platform: 'ovh',
   name: 'OVHcloud AI',
   baseUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+  allowAnonymous: true,
 }));
 
 // Chutes was evaluated for V11 and dropped: probe with a free-tier key

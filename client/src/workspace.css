@@ -243,3 +243,10 @@
 .check-row strong[data-ok=true],.check-row a{color:#067352}
 .check-row a{text-align:center;background:#edfbf3}
 @media(max-width:840px){.check-row{grid-template-columns:1fr 1fr auto}.check-row label{grid-column:1/-1}}
+@media(min-width:660px){.route-picker.with-key{max-width:930px;grid-template-columns:minmax(0,2fr) minmax(0,3.3fr) minmax(0,2.2fr);gap:12px}}
+@media(max-width:659px){.route-picker.with-key{grid-template-columns:minmax(0,1fr);gap:6px}}
+.probe-line,.probe-line label{display:flex;align-items:center;flex-wrap:wrap;gap:7px;color:#575761;font-size:13px}
+.probe-line{margin-top:7px;gap:12px}
+.probe-line [role=status]{color:#8e4c15;font-weight:500}
+.probe-line [data-good=true]{color:#08704e}
+.probe-line button{color:#323238;text-decoration:underline;cursor:pointer}

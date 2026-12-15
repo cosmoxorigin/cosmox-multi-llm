@@ -18,11 +18,13 @@ export class OpenAICompatProvider extends BaseProvider {
   private readonly baseUrl: string;
   private readonly extraHeaders: Record<string, string>;
   private readonly validateUrl?: string;
+  private readonly customCatalogUrl?: string;
+  private readonly allowAnonymous: boolean;
   /** Per-provider HTTP timeout override. Cloud APIs finish in ~15s; locally-hosted
    * inference (llama.cpp / vLLM on CPU) can take 30-120s for long prompts. Default 15000. */
   private readonly timeoutMs: number;
 
-  override get catalogUrl() { return this.baseUrl + '/models'; }
+  override get catalogUrl() { return this.customCatalogUrl ?? (this.baseUrl + '/models'); }
 
   constructor(opts: {
     platform: Platform;
@@ -30,6 +32,8 @@ export class OpenAICompatProvider extends BaseProvider {
     baseUrl: string;
     extraHeaders?: Record<string, string>;
     validateUrl?: string;
+    catalogUrl?: string;
+    allowAnonymous?: boolean;
     timeoutMs?: number;
   }) {
     super();
@@ -38,7 +42,16 @@ export class OpenAICompatProvider extends BaseProvider {
     this.baseUrl = opts.baseUrl;
     this.extraHeaders = opts.extraHeaders ?? {};
     this.validateUrl = opts.validateUrl;
+    this.customCatalogUrl = opts.catalogUrl;
+    this.allowAnonymous = opts.allowAnonymous ?? false;
     this.timeoutMs = opts.timeoutMs ?? 15000;
+  }
+
+  private authHeaders(apiKey: string): Record<string, string> {
+    if (this.allowAnonymous && /^(anonymous|anon|none|free|no-key)$/i.test(apiKey.trim())) {
+      return { ...this.extraHeaders };
+    }
+    return { 'Authorization': `Bearer ${apiKey}`, ...this.extraHeaders };
   }
 
   async chatCompletion(
@@ -51,9 +64,8 @@ export class OpenAICompatProvider extends BaseProvider {
     const res = await this.fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${apiKey}`,
+        ...this.authHeaders(apiKey),
         'Content-Type': 'application/json',
-        ...this.extraHeaders,
       },
       body: JSON.stringify({
         model: modelId,
@@ -88,9 +100,8 @@ export class OpenAICompatProvider extends BaseProvider {
     const res = await this.fetchWithTimeout(`${this.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${apiKey}`,
+        ...this.authHeaders(apiKey),
         'Content-Type': 'application/json',
-        ...this.extraHeaders,
       },
       body: JSON.stringify({
         model: modelId,
@@ -145,10 +156,7 @@ export class OpenAICompatProvider extends BaseProvider {
     const url = this.validateUrl ?? `${this.baseUrl}/models`;
     const res = await this.fetchWithTimeout(url, {
       method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        ...this.extraHeaders,
-      },
+      headers: this.authHeaders(apiKey),
     }, 10000);
     return res.status !== 401 && res.status !== 403;
   }

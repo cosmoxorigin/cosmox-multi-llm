@@ -36,6 +36,8 @@ export function KeyForm({
   }
 
   const needsAccountId = platform === 'cloudflare'
+  const allowsAnonymous = platform === 'kilo' || platform === 'pollinations' || platform === 'llm7' || platform === 'ovh'
+  const noFreeCatalog = platform === 'mistral' || platform === 'github'
   const selectedMeta = platform ? getPlatformMeta(platform) : null
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -136,7 +138,13 @@ export function KeyForm({
                 type={showSecret ? 'text' : 'password'}
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder={needsAccountId ? 'Enter Cloudflare Bearer Token' : 'Paste your API key'}
+                placeholder={
+                  needsAccountId
+                    ? 'Enter Cloudflare Bearer Token'
+                    : allowsAnonymous
+                      ? 'Paste API key (or "anonymous" for free tier)'
+                      : 'Paste your API key'
+                }
                 className="w-full bg-white border border-slate-200 hover:border-slate-300 rounded-xl pl-4 pr-10 py-3 font-mono text-xs font-medium text-slate-700 focus:border-indigo-500/40 focus:ring-4 focus:ring-indigo-500/5 transition-all shadow-xs h-full outline-none"
               />
               <button
@@ -176,7 +184,11 @@ export function KeyForm({
               <span>{error.message}</span>
             </div>
           ) : (
-              <span className="text-sm text-zinc-600">{platform==='openrouter'?'Saving runs short tests on free text models. Tests use request quota.':'Choose models to test after saving.'}</span>
+              <span className="text-sm text-zinc-600">
+                {noFreeCatalog
+                  ? 'No active free catalog models for this provider. Saving validates your key.'
+                  : 'Saving verifies your key by testing available free models. Tests use minimal request quota.'}
+              </span>
           )}
           <button
             type="submit"

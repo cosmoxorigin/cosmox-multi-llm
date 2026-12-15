@@ -130,7 +130,7 @@ export function getAllPenalties(): Array<{ modelDbId: number; count: number; pen
  */
 export function routeRequest(
   estimatedTokens = 1000, skipKeys?: Set<string>, preferredModelDbId?: number,
-  scope?: { platform: string; modelId?: string },
+  scope?: { platform: string; modelId?: string; keyId?: number },
 ): RouteResult {
   const db = getDb();
 
@@ -171,7 +171,7 @@ export function routeRequest(
 
     // Get all healthy, enabled keys for this platform
     const keys = db.prepare(
-      'SELECT k.* FROM api_keys k JOIN model_access a ON k.id=a.key_id WHERE a.model_id=? AND a.access NOT IN (\'Denied\',\'Unavailable\') ORDER BY (a.access=\'Verified\') DESC,k.id'
+      'SELECT k.* FROM api_keys k JOIN model_access a ON k.id=a.key_id LEFT JOIN primary_keys p ON p.key_id=k.id WHERE a.model_id=? AND a.access NOT IN (\'Denied\',\'Unavailable\') ORDER BY (p.key_id IS NOT NULL) DESC,(a.access=\'Verified\') DESC,k.id'
     ).all(model.id) as KeyRow[];
 
     if (keys.length === 0) continue;
@@ -184,8 +184,9 @@ export function routeRequest(
       tpd: model.tpd_limit,
     };
 
-    // Oldest eligible key is primary. Later keys are ordered backups.
+    // Try the preferred key first, then verified keys, then other eligible keys.
     for (const key of keys) {
+      if (scope?.keyId !== undefined && scope.keyId !== key.id) continue;
       const skipId = `${model.platform}:${model.model_id}:${key.id}`;
       if (skipKeys?.has(skipId)) continue;
 

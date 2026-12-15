@@ -47,7 +47,7 @@ static class Updates {
     static bool Enabled {get{return Convert.ToInt32(Registry.GetValue(Prefs,"Automatic",1)??1)!=0;}}
     public static void Attach(ContextMenuStrip menu){
         menu.Items.Add("Check for updates...   v"+Current,null,delegate { Check(true); });
-        var option=new ToolStripMenuItem("Also check daily while running"){Checked=Enabled,CheckOnClick=true};
+        var option=new ToolStripMenuItem("Also check hourly while running"){Checked=Enabled,CheckOnClick=true};
         option.CheckedChanged+=delegate{Registry.SetValue(Prefs,"Automatic",option.Checked?1:0);};
         menu.Items.Add(option);
         bool startup=true;
@@ -55,7 +55,7 @@ static class Updates {
         clock.Tick+=delegate{
             clock.Interval=3600000;
             long last=Convert.ToInt64(Registry.GetValue(Prefs,"LastCheck",0L));
-            if(startup || (Enabled && DateTime.UtcNow.Ticks-last>=TimeSpan.TicksPerDay)) Check(false);
+            if(startup || (Enabled && DateTime.UtcNow.Ticks-last>=TimeSpan.TicksPerHour)) Check(false);
             startup=false;
         };
         clock.Start();
@@ -159,7 +159,28 @@ static class Updates {
             string file=Path.Combine(dir,name);
             string baseUrl="https://github.com/"+Repo+"/releases/download/"+release.tag_name+"/"+name;
             bool pending=false,verified=false,cancel=false,installing=false,quit=false;
-            exit.Click+=delegate{quit=verified;dialog.Close();};
+            int seconds=30;
+            var countdown=new Timer{Interval=1000};
+            dialog.FormClosed+=delegate{countdown.Dispose();};
+            Action showCountdown=delegate{
+                state.Text="Verified. Cosmox will restart in "+seconds+" seconds. Save your work.\r\nSetup will back up the database and reopen the app.";
+            };
+            countdown.Tick+=delegate{
+                if(!verified || pending || installing || quit || dialog.IsDisposed)return;
+                if(--seconds<=0){
+                    countdown.Stop();
+                    go.PerformClick();
+                }else showCountdown();
+            };
+            exit.Click+=delegate{
+                if(verified && countdown.Enabled){
+                    countdown.Stop();
+                    state.Text="Automatic restart paused. Select Update & restart when ready.";
+                    exit.Text="Quit app";
+                    return;
+                }
+                quit=verified;dialog.Close();
+            };
             dialog.FormClosing+=(s,e)=>{
                 if(e.CloseReason!=CloseReason.UserClosing)return;
                 if(pending){quit=true;cancel=true;web.CancelAsync();e.Cancel=true;}
@@ -188,9 +209,11 @@ static class Updates {
                     if(new FileInfo(file).Length!=size || !await Task.Run(()=>Valid(file)))throw new InvalidDataException();
                     if(cancel)return;
                     verified=true; fill.Width=track.Width;
-                    title.Text="Update required";
-                    state.Text="Signature verified. Save your work before restarting.\r\nSetup will back up your database and reopen Cosmox.";
-                    exit.Text="Quit app"; go.Text="Update && restart";
+                    title.Text="Update ready";
+                    seconds=30;
+                    showCountdown();
+                    exit.Text="Pause restart"; go.Text="Restart now";
+                    countdown.Start();
                 }catch(Exception ex){
                     if(cancel)return;
                     title.Text="Update unavailable";
@@ -208,7 +231,8 @@ static class Updates {
             go.Click+=async delegate{
                 if(!verified){await download();return;}
                 try{
-                    go.Enabled=false;
+                    countdown.Stop();
+                    go.Enabled=false; exit.Enabled=false;
                     using(var locked=File.OpenRead(file)){
                         if(!await Task.Run(()=>Valid(file)))throw new InvalidDataException();
                         if(dialog.IsDisposed || quit)return;
@@ -218,7 +242,7 @@ static class Updates {
                     installing=true;dialog.Close();
                 }catch(Exception){
                     state.Text="Setup could not start. Download and verify the installer again.";
-                    verified=false;go.Enabled=true;go.Text="Retry download";exit.Text="Close";
+                    verified=false;exit.Enabled=true;go.Enabled=true;go.Text="Retry download";exit.Text="Close";
                 }
             };
             dialog.ShowDialog();

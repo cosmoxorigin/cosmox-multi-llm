@@ -120,6 +120,32 @@ describe('OpenAICompatProvider', () => {
     await expect(provider.validateKey('any')).rejects.toThrow(/ECONNREFUSED/);
   });
 
+  it('omits Authorization header for anonymous placeholders when allowAnonymous is enabled', async () => {
+    const anonProvider = new OpenAICompatProvider({
+      platform: 'ovh',
+      name: 'OVHcloud AI',
+      baseUrl: 'https://api.ovh.test/v1',
+      allowAnonymous: true,
+    });
+    const capturedHeaders: Record<string, string>[] = [];
+    vi.spyOn(global, 'fetch').mockImplementation(async (_url, init) => {
+      capturedHeaders.push((init as any).headers);
+      return {
+        ok: true,
+        json: () => Promise.resolve({
+          id: 'id', object: 'chat.completion', created: 1, model: 'm',
+          choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+        }),
+      } as any;
+    });
+
+    await anonProvider.chatCompletion('anonymous', [{ role: 'user', content: 'hi' }], 'm');
+    await anonProvider.chatCompletion('real_secret_token', [{ role: 'user', content: 'hi' }], 'm');
+    expect(capturedHeaders[0].Authorization).toBeUndefined();
+    expect(capturedHeaders[1].Authorization).toBe('Bearer real_secret_token');
+  });
+
   it('folds reasoning_content into content when content is empty (Z.ai glm-4.5-flash style)', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce({
       ok: true,

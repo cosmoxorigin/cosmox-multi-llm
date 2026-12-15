@@ -59,7 +59,10 @@ export default function KeysPage() {
   const addKey = useMutation({
     mutationFn: (body: { platform: string; key: string; label?: string }) =>
       apiFetch<ApiKey>('/api/keys', { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess: (_, {platform}) => {
+    onSuccess: (created, {platform}) => {
+      queryClient.setQueryData<ApiKey[]>(['keys'], (old) =>
+        old ? [created, ...old.filter((k) => k.id !== created.id)] : [created]
+      )
       void queryClient.invalidateQueries({queryKey:['studio']})
       void queryClient.prefetchQuery({ queryKey: ['discover',platform], queryFn: () => apiFetch('/api/studio/discover/' + platform), retry: false })
       queryClient.invalidateQueries({ queryKey: ['keys'] })
@@ -88,6 +91,13 @@ export default function KeysPage() {
         key => queryClient.invalidateQueries({ queryKey: [key] })
       ))
     },
+  })
+
+  const primary = useMutation({
+    mutationFn: ({id,preferred}:{id:number;preferred:boolean}) =>
+      apiFetch('/api/keys/'+id+'/primary',{method:'POST',body:JSON.stringify({preferred})}),
+    onSuccess: () => Promise.all(['keys','studio','discover'].map(name =>
+      queryClient.invalidateQueries({queryKey:[name]}))),
   })
 
   const checkKey = useMutation({
@@ -170,7 +180,7 @@ export default function KeysPage() {
       />
 
       <p className="mb-4 text-sm text-slate-600">
-        Save another key for the same provider to add a backup. The oldest available key goes first.
+        Save another key for the same provider to add a backup. Choose Make primary to try a key first. Auto prefers verified keys.
         If it hits a limit, Cosmox tries the next key for the same model. Account-wide quotas may affect all keys.
       </p>
       <KeyForm
@@ -286,6 +296,9 @@ export default function KeysPage() {
                     label={group.label}
                     platformValue={group.value}
                     keys={group.keys}
+                    onPrimary={(id,preferred)=>primary.mutate({id,preferred})}
+                    savingPrimary={primary.isPending}
+                    primaryError={group.keys.some(k=>k.id===primary.variables?.id)?primary.error?.message:undefined}
                     onAddBackup={() => handleQuickAdd(group.value)}
                     healthKeyMap={healthKeyMap}
                     onCheck={(id) => checkKey.mutate(id)}

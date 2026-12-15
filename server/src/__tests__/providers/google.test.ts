@@ -59,11 +59,23 @@ describe('GoogleProvider', () => {
   });
 
   it('should validate key via models endpoint', async () => {
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce({ ok: true } as any);
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({ ok: true, status: 200 } as any);
     expect(await provider.validateKey('valid-key')).toBe(true);
 
     vi.spyOn(global, 'fetch').mockResolvedValueOnce({ ok: false, status: 401 } as any);
     expect(await provider.validateKey('invalid-key')).toBe(false);
+
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: () => Promise.resolve({
+        error: {
+          message: 'API key not valid. Please pass a valid API key.',
+          details: [{ reason: 'API_KEY_INVALID' }],
+        },
+      }),
+    } as any);
+    expect(await provider.validateKey('bad-google-key')).toBe(false);
   });
 
   it('should translate system messages to systemInstruction', async () => {

@@ -130,7 +130,9 @@ export class CloudflareProvider extends BaseProvider {
   async validateKey(apiKey: string): Promise<boolean> {
     // Transport errors propagate — health.ts marks status='error' without
     // counting toward auto-disable. Only confirmed bad/inactive tokens disable.
-    const { token } = this.parseKey(apiKey);
+    if (!apiKey.includes(':')) return false;
+    const { accountId, token } = this.parseKey(apiKey);
+    if (!accountId || !token) return false;
     const res = await this.fetchWithTimeout(
       'https://api.cloudflare.com/client/v4/user/tokens/verify',
       { method: 'GET', headers: { 'Authorization': `Bearer ${token}` } },

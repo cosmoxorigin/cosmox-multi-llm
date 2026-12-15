@@ -303,7 +303,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
   let preferredModel: number | undefined;
   // Dashboard requests use provider::model to distinguish shared model IDs.
   // Never relax this scope during retries, including provider-only Auto.
-  let scope: { platform: string; modelId?: string } | undefined;
+  let scope: { platform: string; modelId?: string; keyId?: number } | undefined;
   if (requestedModel?.includes('::')) {
     const [platform, id, extra] = requestedModel.split('::');
     if (!platform || !id || extra !== undefined || !getDb().prepare(
@@ -335,6 +335,18 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
     }
   } else {
     preferredModel = getStickyModel(messages);
+  }
+
+  const pinned=req.get('X-Cosmox-Key-Id');
+  if(pinned!==undefined){
+    const id=Number(pinned);
+    if(!scope || !Number.isSafeInteger(id) || !getDb().prepare(
+      "SELECT 1 FROM api_keys WHERE id=? AND platform=? AND enabled=1 AND status!='invalid'"
+    ).get(id,scope.platform)){
+      res.status(400).json({error:{message:'Selected key unavailable. Choose another key or Auto.'}});
+      return;
+    }
+    scope.keyId=id;
   }
 
   // Retry loop: on 429/rate limit, skip that model+key and try the next one

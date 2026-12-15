@@ -9,7 +9,7 @@ import type { Platform } from '@cosmox-multi-llm/shared/types.js';
 export const studio = Router();
 type Key = { id:number; platform:Platform; encrypted_key:string; iv:string; auth_tag:string; label:string; enabled:number; status:string };
 function keys() {
-  return getDb().prepare('SELECT * FROM api_keys ORDER BY id').all() as Key[];
+  return getDb().prepare('SELECT k.* FROM api_keys k LEFT JOIN primary_keys p ON p.key_id=k.id ORDER BY (p.key_id IS NOT NULL) DESC,k.id').all() as Key[];
 }
 function secret(k: Key) { return decrypt(k.encrypted_key,k.iv,k.auth_tag); }
 

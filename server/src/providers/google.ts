@@ -477,12 +477,19 @@ export class GoogleProvider extends BaseProvider {
 
   async validateKey(apiKey: string): Promise<boolean> {
     // Transport errors propagate — health.ts marks status='error' without
-    // counting toward auto-disable. Only confirmed 401/403 disables a key.
+    // counting toward auto-disable. Google returns 400 API_KEY_INVALID for bad keys.
     const res = await this.fetchWithTimeout(
       `${API_BASE}/models?key=${apiKey}`,
       { method: 'GET' },
       10000,
     );
-    return res.status !== 401 && res.status !== 403;
+    if (res.status === 401 || res.status === 403) return false;
+    if (res.status === 400) {
+      const err = await res.json().catch(() => null) as { error?: { message?: string; details?: Array<{ reason?: string }> } } | null;
+      const msg = err?.error?.message ?? '';
+      const invalidReason = err?.error?.details?.some(d => d.reason === 'API_KEY_INVALID');
+      if (invalidReason || /api key not valid|api_key_invalid/i.test(msg)) return false;
+    }
+    return true;
   }
 }

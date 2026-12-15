@@ -91,7 +91,38 @@ export default function PlaygroundPage() {
   const usable = new Set(health.data?.keys?.filter(k => k.enabled && k.status !== 'invalid').map(k => k.platform))
   const availableModels = (catalog.data ?? []).filter(m =>
     m.enabled && m.fallbackEnabled && m.keyCount > 0 && usable.has(m.platform))
+  const [chatKey,setChatKey]=useState('auto')
+  const [autoTest,setAutoTest]=useState(true)
+  const [probe,setProbe]=useState<{route:string;key:string;id:number;attempt:number}|null>(null)
+  const [result,setResult]=useState('')
+  const chatKeys=useQuery<{id:number;platform:string;maskedKey:string;preferred:boolean;enabled:boolean;status:string;label:string}[]>({
+    queryKey:['keys'],queryFn:()=>apiFetch('/api/keys'),refetchInterval:30000,
+  })
   const [provider, model] = selectedModel.split('::')
+
+  const options=(chatKeys.data??[]).filter(k=>k.platform===provider&&k.enabled&&k.status!=='invalid')
+    .sort((a,b)=>Number(!!b.preferred)-Number(!!a.preferred)||a.id-b.id)
+  function chooseRoute(route:string,key:string,test=autoTest){
+    setSelectedModel(route)
+    setChatKey(key)
+    const m=availableModels.find(m=>m.platform+'::'+m.modelId===route)
+    setResult(test&&m?'Testing…':'')
+    setProbe(test&&m?{route,key,id:m.id,attempt:Date.now()}:null)
+  }
+  useEffect(()=>{
+    if(!probe)return
+    let active=true
+    const timer=setTimeout(async()=>{
+      try{
+        const data=await apiFetch<{status:string;keyId?:number}>('/api/keys/'+probe.key+'/models/'+probe.id+'/check',{
+          method:'POST',body:JSON.stringify({allowQuota:true}),
+        })
+        if(active)setResult(data.status+(data.keyId?' · Key #'+data.keyId:''))
+        for(const name of ['checks','studio','chat-models','token-usage'])void queryClient.invalidateQueries({queryKey:[name]})
+      }catch(error){if(active)setResult((error as Error).message)}
+    },550)
+    return ()=>{active=false;clearTimeout(timer)}
+  },[probe,queryClient])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -146,6 +177,7 @@ export default function PlaygroundPage() {
     persistNewTitle?: string
   ) => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if(chatKey!=='auto')headers['X-Cosmox-Key-Id']=chatKey
     if (keyData?.apiKey) headers['Authorization'] = `Bearer ${keyData.apiKey}`
 
     const requestMessages: ChatRequestPayload['messages'] = []
@@ -343,11 +375,24 @@ export default function PlaygroundPage() {
           <div className="route-container flex-1 min-w-0">
             <ModelSelector
               value={selectedModel}
-              onChange={setSelectedModel}
+              onChange={route=>chooseRoute(route,route.split('::')[0]===provider?chatKey:'auto')}
+              keyControl={provider!=='auto'&&<label>API key
+                <select aria-label="Chat API key" value={chatKey} disabled={loading} onChange={e=>chooseRoute(selectedModel,e.target.value)}>
+                  <option value="auto">Auto · failover</option>
+                  {chatKey!=='auto'&&!options.some(k=>String(k.id)===chatKey)&&<option disabled value={chatKey}>Unavailable</option>}
+                  {options.map((k,i)=><option key={k.id} value={k.id}>{i?'Backup '+i:'Primary'} · {k.label||k.maskedKey} #{k.id}</option>)}
+                </select>
+              </label>}
               availableModels={availableModels}
               providers={providers}
               loading={loading || catalog.isPending || health.isPending}
             />
+            {provider!=='auto'&&<div className="probe-line">
+              <label><input type="checkbox" checked={autoTest} onChange={e=>{setAutoTest(e.target.checked);chooseRoute(selectedModel,chatKey,e.target.checked)}}/> Auto-test · uses quota, may cost credits</label>
+              {chatKey!=='auto'&&<span>Selected key only</span>}
+              <span role="status" data-good={result.startsWith('Verified')}>{result||(!model||model==='auto'?'Choose a model to test':'')}</span>
+              {model&&model!=='auto'&&<button type="button" disabled={result==='Testing…'||loading} onClick={()=>chooseRoute(selectedModel,chatKey,true)}>Test now</button>}
+            </div>}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">

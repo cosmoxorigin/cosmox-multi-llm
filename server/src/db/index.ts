@@ -96,6 +96,11 @@ function createTables(db: Database.Database) {
       last_checked_at TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS primary_keys (
+      platform TEXT PRIMARY KEY,
+      key_id INTEGER NOT NULL UNIQUE REFERENCES api_keys(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS model_checks (
       key_id INTEGER REFERENCES api_keys(id) ON DELETE CASCADE,
       model_id INTEGER REFERENCES models(id) ON DELETE CASCADE,

@@ -1,6 +1,6 @@
 # Cosmox Windows updates
 
-Cosmox checks GitHub seven seconds after startup. The tray option controls additional daily checks while running. The small sidebar refresh icon checks manually. Newer stable releases with a matching installer and signature download automatically. Once the signature verifies, choose Update & restart or Quit app. Save work before starting Cosmox if a mandatory update is expected. Network and signature failures allow retry or close. The local gateway can continue running while the update dialog is open. The installer backs up the database and reopens the app on success. Earlier clients keep their previous update policy until upgraded.
+Cosmox checks GitHub seven seconds after startup. The tray option controls additional hourly checks while running. The small sidebar refresh icon checks manually. Newer stable releases with a matching installer and signature download automatically. After verification a 30-second countdown starts. Restart now installs immediately. Pause restart stops the countdown until you restart or quit. Save work before starting Cosmox if a mandatory update is expected. Network and signature failures allow retry or close. The local gateway can continue running while the update dialog is open. The installer backs up the database and reopens the app on success. Earlier clients keep their previous update policy until upgraded.
 
 ## First release from this PC
 

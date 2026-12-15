@@ -44,6 +44,7 @@ export interface Model {
 export type KeyStatus = 'healthy' | 'rate_limited' | 'invalid' | 'error' | 'unknown';
 
 export interface ApiKey {
+  preferred?: boolean;
   id: number;
   platform: Platform;
   label: string;

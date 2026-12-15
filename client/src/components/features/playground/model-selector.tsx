@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { getPlatformMeta } from '@/lib/platforms'
 
 export interface ChatModel {
+  id: number
   modelId: string
   displayName: string
   platform: string
@@ -12,6 +13,7 @@ export interface ChatModel {
 }
 
 interface Props {
+  keyControl?: React.ReactNode
   value: string
   onChange: (value: string) => void
   availableModels: ChatModel[]
@@ -19,13 +21,13 @@ interface Props {
   loading: boolean
 }
 
-export function ModelSelector({ value, onChange, availableModels, providers, loading }: Props) {
+export function ModelSelector({ value, onChange, availableModels, providers, loading, keyControl }: Props) {
   const [provider, model = 'auto'] = value.split('::')
   const models = availableModels.filter(m => m.platform === provider).sort((a,b)=>Number(!!b.verified)-Number(!!a.verified))
   const missing = provider !== 'auto' && (!models.length ||
     (model !== 'auto' && !models.some(m => m.modelId === model)))
 
-  return <div className="route-picker">
+  return <div className={keyControl?"route-picker with-key":"route-picker"}>
     <label>Provider
       <select value={provider} disabled={loading} onChange={e => {
         const next = e.target.value
@@ -46,6 +48,7 @@ export function ModelSelector({ value, onChange, availableModels, providers, loa
         {models.map(m => <option key={m.modelId} title={m.modelId} value={m.modelId}>{m.verified ? '✓ ' : ''}{m.displayName}</option>)}
       </select>
     </label>
+    {keyControl}
     {!loading && missing && <small role="alert">Selection unavailable. Check <Link to="/keys">API keys</Link> and <Link to="/fallback">model routing</Link>.</small>}
   </div>
 }
