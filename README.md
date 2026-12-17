@@ -4,7 +4,19 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 4.1.2.9 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v4.1.2.9/Cosmox-Multi-LLM-Setup-4.1.2.9-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v4.1.2.9) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.0 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.0/Cosmox-Multi-LLM-Setup-5.0.0.0-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.0) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+
+## What's new in 5.0.0.0
+
+Right-click the Cosmox icon in the Windows notification area to see the current gateway port and status. Choose **Open Cosmox Multi LLM** to return to the workspace, **Copy API URL** to connect a client, or **Gateway control center** for diagnostics.
+
+![Windows tray menu preview showing the active port, floating window shortcut, sign-in and update controls](repo-assets/v5000/tray.png)
+
+If the local gateway stops responding, the workspace displays a warning and checks again every five seconds. **Retry now** checks immediately. If automatic recovery pauses, use **Retry gateway** in the tray. After a port change, copy the current URL into manually configured clients. An online gateway confirms local connectivity. Provider credentials and internet access are separate checks.
+
+**Test model** now uses the Responses endpoint for Codex CLI and the Messages endpoint for Claude Code. The test can use provider credits. To confirm the full connection, send a prompt in the external app and check **Request logs**.
+
+## Chat workspace
 
 ![Chat with provider, model and key selectors above the conversation](repo-assets/v4129/chat.png)
 
@@ -59,7 +71,10 @@ Open **Connector → Apps**. Select Antigravity, Codex CLI, Claude Code or Herme
 
 ### Hermes Agent
 
-Launch Hermes from Connector. Type `/model`, select **Custom endpoint** and look for **◉ Cosmox Auto**, **◉ Cosmox Fast**, **◉ Cosmox Smart** or a named model. Individual models have a stable suffix so a saved choice keeps its identity if the catalog changes. Refresh the list and reselect older saved names once if necessary.
+1. Open **Connector → Hermes Agent → Scan again**. Check the detected Desktop path. For a custom installation, use **Browse EXE** and select the desktop **Hermes.exe** beside the resources folder. The CLI executable in the bin folder opens a terminal.
+2. Fully exit Hermes Desktop. Choose a model and select **Connect & launch**. If you previously used the CLI, confirm the new location with **Sync settings**, then choose **Launch Hermes Agent**.
+3. Cosmox uses a separate `cosmox-multi-llm` profile. Send a short test prompt and confirm the reply in **Request logs**. After changing the model or port, exit Hermes and launch it again from Connector.
+4. If you use the CLI, open `/model` and choose **Custom endpoint** to see Cosmox routes. **Disconnect** revokes the app key and retains the profile data.
 
 ### Antigravity
 
@@ -171,4 +186,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 4.1.2.9 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.0 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
