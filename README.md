@@ -4,9 +4,20 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.0 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.0/Cosmox-Multi-LLM-Setup-5.0.0.0-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.0) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.4 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.4/Cosmox-Multi-LLM-Setup-5.0.0.4-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.4) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.0
+## What's new in 5.0.0.4
+
+**Hermes profiles now share the Cosmox model list.** Connect once, then choose a Cosmox model in any synced local profile. Each profile keeps its existing default provider and model. [Set up Hermes](#hermes-agent)
+
+| Change | What to expect |
+| --- | --- |
+| Profile sync | The running gateway checks for new profiles, model changes and port changes every minute. |
+| Hermes authentication | The connector reads the current Windows-protected key when Hermes requests it. You can launch Desktop while the Hermes CLI is running. |
+| Streaming | Eligible Auto requests can switch routes sooner when a provider is silent. Active streams get more time to finish. |
+| Request logs | Retry counts show actual retries. Average success time includes time spent on earlier attempts. |
+
+## Windows tray and gateway status
 
 Right-click the Cosmox icon in the Windows notification area to see the current gateway port and status. Choose **Open Cosmox Multi LLM** to return to the workspace, **Copy API URL** to connect a client, or **Gateway control center** for diagnostics.
 
@@ -73,8 +84,15 @@ Open **Connector → Apps**. Select Antigravity, Codex CLI, Claude Code or Herme
 
 1. Open **Connector → Hermes Agent → Scan again**. Check the detected Desktop path. For a custom installation, use **Browse EXE** and select the desktop **Hermes.exe** beside the resources folder. The CLI executable in the bin folder opens a terminal.
 2. Fully exit Hermes Desktop. Choose a model and select **Connect & launch**. If you previously used the CLI, confirm the new location with **Sync settings**, then choose **Launch Hermes Agent**.
-3. Cosmox uses a separate `cosmox-multi-llm` profile. Send a short test prompt and confirm the reply in **Request logs**. After changing the model or port, exit Hermes and launch it again from Connector.
-4. If you use the CLI, open `/model` and choose **Custom endpoint** to see Cosmox routes. **Disconnect** revokes the app key and retains the profile data.
+3. Connector opens the dedicated `cosmox-multi-llm` profile. To use another local profile, switch to it, open the model picker and choose **Cosmox Multi LLM**. Select **Cosmox Auto** for automatic routing or **Cosmox Fast** to prioritize speed.
+4. Send a short message. In **Request logs**, confirm the response and the model that handled it. This test can use provider credits.
+
+**How automatic sync works**
+
+- Keep the Cosmox gateway running. It checks the default profile and new local profiles with a `config.yaml` every 60 seconds. Connector reports how many additional profiles synced or were skipped.
+- The list includes routing options, eligible verified cloud models and enabled custom endpoints. If only the Auto routes appear, check **API keys → Verify models** and the model's tool support.
+- Sync skips remotely managed profiles and conflicting provider entries. If the picker still shows an older list after a minute, fully exit Hermes Desktop and reopen it. Relaunch the dedicated profile from Connector after changing its default model or gateway port.
+- All synced Hermes profiles share one scoped connector key. **Disconnect** revokes it across those profiles and removes Cosmox-managed provider entries from additional local profiles. Existing chats and profile folders remain in place.
 
 ### Antigravity
 
@@ -102,7 +120,7 @@ Use **Connector → MCP & CLI** to review editor settings. For a client with its
 
 1. Open **Connector → Manual setup** and choose your client.
 2. Create a scoped key. Copy it into the client’s credential field, then copy the endpoint from Cosmox.
-3. For an OpenAI-compatible client such as Hermes, select its custom endpoint option, use the base URL ending in `/v1` and set the model to `auto`.
+3. For a manually configured OpenAI-compatible client, select its custom endpoint option, use the base URL ending in `/v1` and set the model to `auto`.
 4. Pick a default model for that key in Cosmox. An explicit model sent by the client takes precedence. **Check connection** tests local authentication. Send a short prompt to check the provider too.
 
 | Client or protocol | Connection |
@@ -154,6 +172,10 @@ Use tasks to resume work, review the proposed plan, and switch between approval 
 
 ## Understand usage and troubleshoot
 
+**Reading elapsed time.** If the first attempt times out after 20 seconds and the next row for the same request shows 28 seconds, the second attempt took about 8 seconds. The total wait was 28 seconds.
+
+For eligible OpenAI-compatible streams, the first unpinned Auto attempt waits up to 20 seconds for initial progress. Auto Fast waits up to 10 seconds. Text, reasoning or tool updates reset the idle timer, which defaults to 45 seconds. These thresholds are not total response times.
+
 ![Usage dashboard with sample request totals, token counts and provider latency](repo-assets/v4129/usage.png)
 
 Select a time range to compare requests, input and output tokens, and provider latency. Reference costs are estimates. For recent median latency, P95 and time to first streamed text, open **Gateway controls → Activity**. These session metrics cover up to 1,000 tracked calls.
@@ -166,6 +188,7 @@ Select a time range to compare requests, input and output tokens, and provider l
 | Key check passes but chat fails | Verify the selected provider model. The local check does not contact the provider. |
 | Provider returns 403 | Check model permissions for the selected provider account. |
 | Provider returns 429 | Check cooldowns in Activity. Wait for the quota reset or choose a different eligible route. |
+| Hermes returns 401 | Run **Connector → Hermes Agent → Check key**, sync settings, then fully exit Hermes and launch from Connector. Test in a new chat. |
 | Slow response | Find the route in Request logs. Compare recent latency and try Fastest for the next request. |
 
 ## In-app guides and support
@@ -186,4 +209,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.0 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.4 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
