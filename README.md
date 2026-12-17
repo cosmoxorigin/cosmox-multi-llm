@@ -4,9 +4,21 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.4 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.4/Cosmox-Multi-LLM-Setup-5.0.0.4-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.4) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.6 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.6/Cosmox-Multi-LLM-Setup-5.0.0.6-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.6) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.4
+## What's new in 5.0.0.6
+
+**Gateway recovery on Windows** helps connected apps get back online. Choose the setup that matches how your app reaches Cosmox.
+
+| Connection | What starts the gateway | How to recover |
+| --- | --- | --- |
+| IDE using the bundled Cosmox MCP server | Loading the server or calling a tool can start the desktop gateway in the tray. | Wait for the gateway to reconnect. Check Request logs before retrying an interrupted action. |
+| Antigravity desktop model picker | Keep Cosmox running with auto-sync enabled. | Cosmox checks the saved bridge and can restart it if the executable and provider settings pass verification. |
+| Hermes or any app using a direct API URL | Open Cosmox or enable **Start at sign-in** in the tray. | A URL alone cannot start a stopped gateway. Check the current base URL and port if the connection fails. |
+
+Closing the workspace leaves the tray running. After repeated gateway failures, recovery pauses for five minutes. Open **Gateway control center** to retry sooner. **Quit and stop server** stops the gateway and blocks MCP auto-start until Cosmox starts again.
+
+### Hermes and routing
 
 **Hermes profiles now share the Cosmox model list.** Connect once, then choose a Cosmox model in any synced local profile. Each profile keeps its existing default provider and model. [Set up Hermes](#hermes-agent)
 
@@ -209,4 +221,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.4 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.6 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
