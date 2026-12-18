@@ -4,9 +4,15 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.6 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.6/Cosmox-Multi-LLM-Setup-5.0.0.6-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.6) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.19 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.19/Cosmox-Multi-LLM-Setup-5.0.0.19-x64.exe) Â· [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.19) Â· [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.6
+## What's new in 5.0.0.19
+
+- **Slow Windows startup:** The desktop app now waits up to 120 seconds for the local gateway. Model picker, bridge and MCP port refreshes start after the gateway begins listening.
+- **Startup diagnostics:** If startup fails, open `gateway-startup.log` in the installation folder. A bind timeout means the app did not receive the server’s listening signal. A ping timeout means the gateway did not pass its local health check.
+- **Navigation:** Find **API keys** directly above **Connector**. Open **More tools** for **Database reset**, just below **Documentation**.
+
+## Keep connected apps online
 
 **Gateway recovery on Windows** helps connected apps get back online. Choose the setup that matches how your app reaches Cosmox.
 
@@ -20,7 +26,7 @@ Closing the workspace leaves the tray running. After repeated gateway failures, 
 
 ### Hermes and routing
 
-**Hermes profiles now share the Cosmox model list.** Connect once, then choose a Cosmox model in any synced local profile. Each profile keeps its existing default provider and model. [Set up Hermes](#hermes-agent)
+**Hermes profiles share the Cosmox model list.** Connect once, then choose a Cosmox model in any synced local profile. Each profile keeps its existing default provider and model. [Set up Hermes](#hermes-agent)
 
 | Change | What to expect |
 | --- | --- |
@@ -33,7 +39,7 @@ Closing the workspace leaves the tray running. After repeated gateway failures, 
 
 Right-click the Cosmox icon in the Windows notification area to see the current gateway port and status. Choose **Open Cosmox Multi LLM** to return to the workspace, **Copy API URL** to connect a client, or **Gateway control center** for diagnostics.
 
-![Windows tray menu preview showing the active port, floating window shortcut, sign-in and update controls](repo-assets/v5000/tray.png)
+![Windows tray menu preview showing the active port, floating window shortcut, sign-in and update controls](repo-assets/v5019/tray.png)
 
 If the local gateway stops responding, the workspace displays a warning and checks again every five seconds. **Retry now** checks immediately. If automatic recovery pauses, use **Retry gateway** in the tray. After a port change, copy the current URL into manually configured clients. An online gateway confirms local connectivity. Provider credentials and internet access are separate checks.
 
@@ -41,14 +47,14 @@ If the local gateway stops responding, the workspace displays a warning and chec
 
 ## Chat workspace
 
-![Chat with provider, model and key selectors above the conversation](repo-assets/v4129/chat.png)
+![Chat with provider, model and key selectors above the conversation](repo-assets/v5019/chat.png)
 
-[Setup](#start-on-windows) · [Providers](#connect-and-verify-providers) · [Routing](#choose-how-requests-are-routed) · [Connector](#connect-coding-apps) · [Studio](#compare-answers-in-studio) · [Projects](#work-on-a-code-project) · [Troubleshooting](#understand-usage-and-troubleshoot)
+[Setup](#start-on-windows) Â· [Providers](#connect-and-verify-providers) Â· [Routing](#choose-how-requests-are-routed) Â· [Connector](#connect-coding-apps) Â· [Studio](#compare-answers-in-studio) Â· [Projects](#work-on-a-code-project) Â· [Troubleshooting](#understand-usage-and-troubleshoot)
 
 ## Start on Windows
 
 1. Download and run the x64 installer. The app bundles its own Node.js runtime. Install [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if Windows prompts you.
-2. Open **API keys** under More tools. Choose a provider, paste its key and give it a label. Saving or testing a key can consume provider quota.
+2. Open **API keys** in the sidebar. Choose a provider, paste its key and give it a label. Saving or testing a key can consume provider quota.
 3. Return to **Chat**, leave the model on **Auto** and send a message. To try one specific route, select a provider and model. Choose a key if you want to test a backup separately.
 4. To connect an external app, keep Cosmox running and copy the base URL from the header. The port can vary by computer.
 
@@ -58,7 +64,7 @@ Screenshots use sample activity and simulated connection states in a temporary w
 
 ## Connect and verify providers
 
-![API keys page with a provider form and model verification list](repo-assets/v4129/keys.png)
+![API keys page with a provider form and model verification list](repo-assets/v5019/keys.png)
 
 Use **Verify models** to see which models returned text with the selected key. A healthy key can still lack access to a particular model. A free listing describes catalog pricing. Your account determines access and limits.
 
@@ -66,23 +72,23 @@ Add another key for the same provider to create a backup. Keys on the same accou
 
 ## Choose how requests are routed
 
-![Model routing with strategy choices, quota estimates and a draggable priority list](repo-assets/v4129/routing.png)
+![Model routing with strategy choices, quota estimates and a draggable priority list](repo-assets/v5019/routing.png)
 
 Drag models into the order you prefer. Use **Priority** for that order, **Balanced** for a mix of speed and quality, **Smartest** for quality, **Fastest** for speed, or **Reliable** for recent success. **Decision** selects a strategy based on the request. **Custom** lets you set the weights yourself.
 
 Auto routing can try another eligible model when a route fails. To keep the same model across providers, use a listed `same::` alias. These aliases require matching model IDs. A provider-specific selection stays on that provider.
 
-![Custom routing controls showing quality, speed and reliability sliders](repo-assets/v4129/controls.png)
+![Custom routing controls showing quality, speed and reliability sliders](repo-assets/v5019/controls.png)
 
-Open **Gateway settings → Gateway controls → Routing**. Choose **Custom**, adjust the three sliders and save. You can also favor keys with more estimated headroom and opt into free-model discovery every 12 hours while the gateway is running.
+Open **Gateway settings â†’ Gateway controls â†’ Routing**. Choose **Custom**, adjust the three sliders and save. You can also favor keys with more estimated headroom and opt into free-model discovery every 12 hours while the gateway is running.
 
 **Backup** encrypts your saved routing settings with a password. Keep the password separately. This export excludes chats, provider credentials and app mappings. Restore loads a preview for review before you save.
 
 ## Connect coding apps
 
-Open **Connector → Apps**. Select Antigravity, Codex CLI, Claude Code or Hermes Agent. Choose a default model, then click **Connect & launch**. Use **Launch** for later sessions. **Sync settings** updates the profile without opening a second window.
+Open **Connector â†’ Apps**. Select Antigravity, Codex CLI, Claude Code or Hermes Agent. Choose a default model, then click **Connect & launch**. Use **Launch** for later sessions. **Sync settings** updates the profile without opening a second window.
 
-![Hermes Agent in Connector with application detection, configuration and launch status](repo-assets/v4129/hermes.png)
+![Hermes Agent in Connector with application detection, configuration and launch status](repo-assets/v5019/hermes.png)
 
 | What you want to check | Where to look |
 | --- | --- |
@@ -94,7 +100,7 @@ Open **Connector → Apps**. Select Antigravity, Codex CLI, Claude Code or Herme
 
 ### Hermes Agent
 
-1. Open **Connector → Hermes Agent → Scan again**. Check the detected Desktop path. For a custom installation, use **Browse EXE** and select the desktop **Hermes.exe** beside the resources folder. The CLI executable in the bin folder opens a terminal.
+1. Open **Connector â†’ Hermes Agent â†’ Scan again**. Check the detected Desktop path. For a custom installation, use **Browse EXE** and select the desktop **Hermes.exe** beside the resources folder. The CLI executable in the bin folder opens a terminal.
 2. Fully exit Hermes Desktop. Choose a model and select **Connect & launch**. If you previously used the CLI, confirm the new location with **Sync settings**, then choose **Launch Hermes Agent**.
 3. Connector opens the dedicated `cosmox-multi-llm` profile. To use another local profile, switch to it, open the model picker and choose **Cosmox Multi LLM**. Select **Cosmox Auto** for automatic routing or **Cosmox Fast** to prioritize speed.
 4. Send a short message. In **Request logs**, confirm the response and the model that handled it. This test can use provider credits.
@@ -102,13 +108,13 @@ Open **Connector → Apps**. Select Antigravity, Codex CLI, Claude Code or Herme
 **How automatic sync works**
 
 - Keep the Cosmox gateway running. It checks the default profile and new local profiles with a `config.yaml` every 60 seconds. Connector reports how many additional profiles synced or were skipped.
-- The list includes routing options, eligible verified cloud models and enabled custom endpoints. If only the Auto routes appear, check **API keys → Verify models** and the model's tool support.
+- The list includes routing options, eligible verified cloud models and enabled custom endpoints. If only the Auto routes appear, check **API keys â†’ Verify models** and the model's tool support.
 - Sync skips remotely managed profiles and conflicting provider entries. If the picker still shows an older list after a minute, fully exit Hermes Desktop and reopen it. Relaunch the dedicated profile from Connector after changing its default model or gateway port.
 - All synced Hermes profiles share one scoped connector key. **Disconnect** revokes it across those profiles and removes Cosmox-managed provider entries from additional local profiles. Existing chats and profile folders remain in place.
 
 ### Antigravity
 
-![Antigravity desktop model picker setup and sync controls](repo-assets/v4129/antigravity.png)
+![Antigravity desktop model picker setup and sync controls](repo-assets/v5019/antigravity.png)
 
 For MCP, reload the client and ask it to use `ask_cosmox`. For native model selection, review the optional desktop helper and sign-in settings, enable auto-sync and follow the restart notice. Save work before closing Antigravity. Reopen it from Connector and choose an eligible route or verified model.
 
@@ -116,22 +122,22 @@ For MCP, reload the client and ask it to use `ask_cosmox`. For native model sele
 
 ### Codex CLI and Claude Code
 
-![Connector in dark mode with the Codex CLI profile selected](repo-assets/v4129/dark.png)
+![Connector in dark mode with the Codex CLI profile selected](repo-assets/v5019/dark.png)
 
 Use **Codex CLI** for the Responses API or **Claude Code** for Anthropic Messages. Launch the session from Cosmox so it receives the local gateway settings. A connection here does not add model entries to every external client.
 
 ### MCP and manual setup
 
-![MCP and CLI connection options for supported editors](repo-assets/v4129/mcp.png)
+![MCP and CLI connection options for supported editors](repo-assets/v5019/mcp.png)
 
-Use **Connector → MCP & CLI** to review editor settings. For a client with its own custom provider form, set up a scoped gateway key as described below.
+Use **Connector â†’ MCP & CLI** to review editor settings. For a client with its own custom provider form, set up a scoped gateway key as described below.
 
 ### Scoped keys for other apps
 
-![Connected apps showing individual model choices for two sample clients](repo-assets/v4129/apps.png)
+![Gateway settings with scoped keys and optional per-app request limits](repo-assets/v5019/apps.png)
 
-1. Open **Connector → Manual setup** and choose your client.
-2. Create a scoped key. Copy it into the client’s credential field, then copy the endpoint from Cosmox.
+1. Open **Connector â†’ Manual setup** and choose your client.
+2. Create a scoped key. Copy it into the clientâ€™s credential field, then copy the endpoint from Cosmox.
 3. For a manually configured OpenAI-compatible client, select its custom endpoint option, use the base URL ending in `/v1` and set the model to `auto`.
 4. Pick a default model for that key in Cosmox. An explicit model sent by the client takes precedence. **Check connection** tests local authentication. Send a short prompt to check the provider too.
 
@@ -140,7 +146,7 @@ Use **Connector → MCP & CLI** to review editor settings. For a client with its
 | Hermes and OpenCode | OpenAI-compatible base URL and scoped key |
 | Codex | Responses API through the gateway provider configuration |
 | Claude Code | Anthropic Messages with the gateway origin, without the trailing `/v1` |
-| Antigravity | Use `ask_cosmox` over MCP. Enable optional desktop picker sync separately under Connector → Apps. |
+| Antigravity | Use `ask_cosmox` over MCP. Enable optional desktop picker sync separately under Connector â†’ Apps. |
 | Ollama-compatible text clients | Bearer-authenticated `/api/tags`, `/api/chat` and `/api/generate` |
 
 ### Try a request in PowerShell
@@ -164,19 +170,19 @@ $result.choices[0].message.content
 
 ## Compare answers in Studio
 
-![Studio Lab with Smart, Compare, Local, Custom API and File agent modes](repo-assets/v4129/studio.png)
+![Studio Lab with Smart, Compare, Local, Custom API and File agent modes](repo-assets/v5019/studio.png)
 
 Start in **Smart** to match a prompt to a model or use **Compare** to evaluate answers side by side. Preview document text before sharing it. Each participating provider may count a separate request.
 
-![Studio API playground with chat, embeddings, transcription and video options](repo-assets/v4129/playground.png)
+![Studio API playground with chat, embeddings, transcription and video options](repo-assets/v5019/playground.png)
 
-Use **API playground** to try chat or embeddings through the local gateway. Transcription and video require a compatible endpoint that accepts browser requests and the provider’s own key. Those calls go directly to that provider and may incur charges. Stopping a local wait may leave an upstream job running.
+Use **API playground** to try chat or embeddings through the local gateway. Transcription and video require a compatible endpoint that accepts browser requests and the providerâ€™s own key. Those calls go directly to that provider and may incur charges. Stopping a local wait may leave an upstream job running.
 
 Other Studio tabs help you browse the model catalog, review key limits, inspect reports and manage memory. Use **Local** or **Custom API** to configure a compatible endpoint. Start your local server first, check its URL and choose a model it actually serves. Mark tool and vision support only when the model supports those inputs.
 
 ## Work on a code project
 
-![Code projects start screen with the Windows folder picker and path entry](repo-assets/v4129/projects.png)
+![Code projects start screen with the Windows folder picker and path entry](repo-assets/v5019/projects.png)
 
 Open a trusted folder. Ask for a plan, inspect the proposed edits in **Diffs**, and review commands before approving them. Use **Terminal** to run project tests and **Git** to check repository status. Project tools such as Git, npm, PHP and Composer must be available on your computer when the project needs them.
 
@@ -188,11 +194,11 @@ Use tasks to resume work, review the proposed plan, and switch between approval 
 
 For eligible OpenAI-compatible streams, the first unpinned Auto attempt waits up to 20 seconds for initial progress. Auto Fast waits up to 10 seconds. Text, reasoning or tool updates reset the idle timer, which defaults to 45 seconds. These thresholds are not total response times.
 
-![Usage dashboard with sample request totals, token counts and provider latency](repo-assets/v4129/usage.png)
+![Usage dashboard with sample request totals, token counts and provider latency](repo-assets/v5019/usage.png)
 
-Select a time range to compare requests, input and output tokens, and provider latency. Reference costs are estimates. For recent median latency, P95 and time to first streamed text, open **Gateway controls → Activity**. These session metrics cover up to 1,000 tracked calls.
+Select a time range to compare requests, input and output tokens, and provider latency. Reference costs are estimates. For recent median latency, P95 and time to first streamed text, open **Gateway controls â†’ Activity**. These session metrics cover up to 1,000 tracked calls.
 
-![Request logs showing routed models, response status and latency](repo-assets/v4129/logs.png)
+![Request logs showing routed models, response status and latency](repo-assets/v5019/logs.png)
 
 | Symptom | What to check |
 | --- | --- |
@@ -200,16 +206,26 @@ Select a time range to compare requests, input and output tokens, and provider l
 | Key check passes but chat fails | Verify the selected provider model. The local check does not contact the provider. |
 | Provider returns 403 | Check model permissions for the selected provider account. |
 | Provider returns 429 | Check cooldowns in Activity. Wait for the quota reset or choose a different eligible route. |
-| Hermes returns 401 | Run **Connector → Hermes Agent → Check key**, sync settings, then fully exit Hermes and launch from Connector. Test in a new chat. |
+| Hermes returns 401 | Run **Connector â†’ Hermes Agent â†’ Check key**, sync settings, then fully exit Hermes and launch from Connector. Test in a new chat. |
 | Slow response | Find the route in Request logs. Compare recent latency and try Fastest for the next request. |
+
+## Personal levels and local reset
+
+Choose **Set up my level** in the sidebar and enter a display name. Your level tracks token usage on this computer. Usage updates as requests finish.
+
+![Personal level setup above the usage dashboard](repo-assets/v5019/levels.png)
+
+Open **More tools → Database reset**. Choose usage history, personal progress, or both. Review your selection before confirming. Your name, chats, projects, API keys and settings stay intact. Resetting local history does not restore provider quotas.
+
+![Database reset with separate choices for usage history and personal progress](repo-assets/v5019/reset.png)
 
 ## In-app guides and support
 
-![Documentation topics and setup guidance](repo-assets/v4129/docs.png)
+![Documentation topics and setup guidance](repo-assets/v5019/docs.png)
 
 Open **Documentation** for provider setup, routing, coding clients and API examples. Use **About Us** beside the gateway status to find the developer profile, company links and support information.
 
-![About Us page for Cosmox Multi LLM](repo-assets/v4129/about.png)
+![About Us page for Cosmox Multi LLM](repo-assets/v5019/about.png)
 
 ## Desktop controls and updates
 
@@ -221,4 +237,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.6 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.19 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
