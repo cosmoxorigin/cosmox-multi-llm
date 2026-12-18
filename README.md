@@ -4,10 +4,14 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.28 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.28/Cosmox-Multi-LLM-Setup-5.0.0.28-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.28) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.29 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.29/Cosmox-Multi-LLM-Setup-5.0.0.29-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.29) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.28
+## What's new in 5.0.0.29
 
+- **File cards** keep long documents and code out of the message bubble. Expand a card to read the extracted text.
+- **Image zoom** stays centered. Send an image without a prompt to ask a vision model for a description.
+- **Claude Desktop** has its own Connector card for the Microsoft Store app. Claude Code CLI remains a separate option.
+- **View Code** reads COSMOX_API_KEY from the environment in Python, Node.js and cURL examples. Chat masks standard Cosmox gateway keys in extracted text. Review files for other credentials before sharing.
 - **Image preview** — Click an uploaded image in Chat. Use + or − to zoom, click the percentage to reset, and press Esc to close.
 - **Image actions** — Right-click an uploaded image for Preview image, Copy image or Save image as. The desktop app hides browser commands on empty space and keeps the editing menu in text fields.
 
@@ -32,10 +36,10 @@ After migration, keep `CosmoxHistory.bin` and the `ChatImages` folder together. 
 Run this in PowerShell from your download folder and compare the result with the SHA-256 below.
 
 ```powershell
-(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.28-x64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.29-x64.exe -Algorithm SHA256).Hash
 ```
 
-`BD67670597A25DC2ACC29247AE478F2348477B99B790A3389257CCBE06633EE7`
+`3DAEC7A50EB47EBD8FA7717B6EF9CE959D796862B5FADA33FF9D5ECCB233ECB5`
 
 ## Windows startup and navigation
 
@@ -77,6 +81,16 @@ If the local gateway stops responding, the workspace displays a warning and chec
 **Test model** now uses the Responses endpoint for Codex CLI and the Messages endpoint for Claude Code. The test can use provider credits. To confirm the full connection, send a prompt in the external app and check **Request logs**.
 
 ## Chat workspace
+
+### Attach and review files
+
+Click **+** to choose a file type or press **Ctrl + U** to open the file picker. Choose **Folder** to search for one supported file inside a directory. Only the selected file is attached. Add a question or leave the prompt blank for a summary. Chat sends up to 48,000 characters of extracted document text.
+
+| Choose a file | Review the card | Expand the text |
+| --- | --- | --- |
+| ![Attachment menu](docs/screenshots/5.0.0.29/Add-menu.png) | ![Compact file cards](docs/screenshots/5.0.0.29/Files.png) | ![Expanded Python preview](docs/screenshots/5.0.0.29/File-preview.png) |
+
+These screenshots use sample files and messages.
 
 ![Chat with provider, model and key selectors above the conversation](repo-assets/v5019/chat.png)
 
@@ -150,6 +164,10 @@ Open **Connector → Apps**. Select Antigravity, Codex CLI, Claude Code or Herme
 For MCP, reload the client and ask it to use `ask_cosmox`. For native model selection, review the optional desktop helper and sign-in settings, enable auto-sync and follow the restart notice. Save work before closing Antigravity. Reopen it from Connector and choose an eligible route or verified model.
 
 **Pause** stops future sync. **Disconnect** revokes both MCP and desktop picker access and turns off automatic sync. On reconnection, enable desktop sync again for a new key.
+
+### Claude Desktop for Windows
+
+In **Connector**, select **Claude Desktop** and click **Scan again** if needed. Choose **Set up MCP** or **Sync MCP settings**. Fully quit Claude Desktop, then choose **Launch Claude Desktop**. Ask Claude to use **ask_cosmox** to reply OK and check **Request logs**. A live test may use provider credits. This tool leaves Claude's main model unchanged.
 
 ### Codex CLI and Claude Code
 
@@ -268,4 +286,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.28 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.29 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
