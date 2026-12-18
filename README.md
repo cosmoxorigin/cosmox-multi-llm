@@ -4,9 +4,14 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.25 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.25/Cosmox-Multi-LLM-Setup-5.0.0.25-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.25) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.28 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.28/Cosmox-Multi-LLM-Setup-5.0.0.28-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.28) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.25
+## What's new in 5.0.0.28
+
+- **Image preview** — Click an uploaded image in Chat. Use + or − to zoom, click the percentage to reset, and press Esc to close.
+- **Image actions** — Right-click an uploaded image for Preview image, Copy image or Save image as. The desktop app hides browser commands on empty space and keeps the editing menu in text fields.
+
+### Earlier improvements
 
 - **Chat attachments** — Enter and Send wait for images and documents to load. If reading fails, you can choose the file again. Shift+Enter adds a new line.
 - **Desktop history** — Migrated chats, pins and images follow you when the gateway port changes. Identical images share one encrypted file. Lossless compression preserves the original image.
@@ -27,10 +32,10 @@ After migration, keep `CosmoxHistory.bin` and the `ChatImages` folder together. 
 Run this in PowerShell from your download folder and compare the result with the SHA-256 below.
 
 ```powershell
-(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.25-x64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.28-x64.exe -Algorithm SHA256).Hash
 ```
 
-`81298F9916A5363BBACCCD9C21A94BBC8EB2B0D19DD2B3B621F45D6DFBA4CF56`
+`BD67670597A25DC2ACC29247AE478F2348477B99B790A3389257CCBE06633EE7`
 
 ## Windows startup and navigation
 
@@ -263,4 +268,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.25 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.28 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
