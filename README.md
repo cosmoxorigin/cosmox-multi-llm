@@ -4,9 +4,15 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.47 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.47/Cosmox-Multi-LLM-Setup-5.0.0.47-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.47) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.48 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.48/Cosmox-Multi-LLM-Setup-5.0.0.48-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.48) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.47
+## What's new in 5.0.0.48
+
+- After an image request fails or stops before a reply, send a text message in the same chat. Cosmox skips the unanswered image so it no longer forces that message onto a Vision route.
+- Choose **Regenerate** on a failed reply to resend the original image. Successful image turns still provide context for follow-up questions.
+- Chat compaction skips failed image prompts. A provider returning HTTP 503 may still need time to recover.
+
+### Chat and connectors
 
 - **Chat cancellation.** Start a new chat, switch conversations or delete the active chat to stop its stream. The composer resets so you can send another message. Compatible providers receive a cancellation signal. They may still bill for work already processed.
 - **[Claude Desktop Direct Gateway](#claude-desktop-for-windows) (experimental).** Choose a default route, prepare a dedicated key and test the gateway from Connector. MCP tools remain available separately.
@@ -48,10 +54,10 @@ After migration, keep `CosmoxHistory.bin` and the `ChatImages` folder together. 
 Run this in PowerShell from your download folder and compare the result with the SHA-256 below.
 
 ```powershell
-(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.47-x64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.48-x64.exe -Algorithm SHA256).Hash
 ```
 
-`6BE759FF331ECF5647F0BBD78D07927E45FDA6B5D8C2531A98FCF5DC5D60CC33`
+`7FA59F662D6E5CF949A310BE8E4684DF6D0C055B3880E02124F5B9CA9A38ABF1`
 
 ## Windows startup and navigation
 
@@ -326,4 +332,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.47 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.48 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
