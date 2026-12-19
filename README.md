@@ -4,9 +4,15 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.48 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.48/Cosmox-Multi-LLM-Setup-5.0.0.48-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.48) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.49 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.49/Cosmox-Multi-LLM-Setup-5.0.0.49-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.49) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.48
+## What's new in 5.0.0.49
+
+- **Code Projects tracks active work.** Follow the current step, elapsed time and completed plan items. Skipped items stay out of the total.
+- **Recover from failed commands.** Rule-based suggestions help isolate slow tests, connection errors and failed assertions. Common test commands get up to five minutes. Ordinary commands keep the one-minute limit.
+- **Review changes before restoring files.** Preview checkpoint changes and keep an undo backup. Move and Delete approvals expire if the relevant files change.
+
+### Image follow-ups
 
 - After an image request fails or stops before a reply, send a text message in the same chat. Cosmox skips the unanswered image so it no longer forces that message onto a Vision route.
 - Choose **Regenerate** on a failed reply to resend the original image. Successful image turns still provide context for follow-up questions.
@@ -54,10 +60,10 @@ After migration, keep `CosmoxHistory.bin` and the `ChatImages` folder together. 
 Run this in PowerShell from your download folder and compare the result with the SHA-256 below.
 
 ```powershell
-(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.48-x64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.49-x64.exe -Algorithm SHA256).Hash
 ```
 
-`7FA59F662D6E5CF949A310BE8E4684DF6D0C055B3880E02124F5B9CA9A38ABF1`
+`5CA608DE2425B8B034C8016FC462BAA16E59D45DD9670C8BECB5B9ED7417B328`
 
 ## Windows startup and navigation
 
@@ -283,6 +289,10 @@ Open a trusted folder. Ask for a plan, inspect the proposed edits in **Diffs**, 
 
 Use tasks to resume work, review the proposed plan, and switch between approval modes. Run checks in the terminal, inspect background jobs, compare changes and use checkpoints to recover work. Review commands before granting permission, especially when they can modify files or install dependencies.
 
+**If a test times out**, expand the command to read its partial output. For Laravel, try a single test with `php artisan test --filter ExampleTest` and replace `ExampleTest` with your test name. After addressing the cause, rerun the full configured check. Changing only the verbosity may trigger duplicate-command protection.
+
+**To restore a checkpoint**, save any open editor changes and stop active project tasks. Open **Code projects → Memory → File Checkpoints → Review restore**. Check which files will be replaced, recreated or removed before confirming. If a file changes after preview, review it again. To undo a restore, select the backup number shown after the operation. Checkpoints cover recorded files only. They cannot undo shell commands or database changes.
+
 ## Understand usage and troubleshoot
 
 **Reading elapsed time.** If the first attempt times out after 20 seconds and the next row for the same request shows 28 seconds, the second attempt took about 8 seconds. The total wait was 28 seconds.
@@ -332,4 +342,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.48 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.49 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
