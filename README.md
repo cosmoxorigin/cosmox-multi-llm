@@ -4,9 +4,16 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.29 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.29/Cosmox-Multi-LLM-Setup-5.0.0.29-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.29) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.45 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.45/Cosmox-Multi-LLM-Setup-5.0.0.45-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.45) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.29
+## What's new in 5.0.0.45
+
+- **Review unexpected tool output.** Cosmox Agent folds recognized tool instructions returned as plain text. Choose **View raw output** to inspect the model response.
+- **Resume on your terms.** After a failed turn, queued follow-ups stay paused even if you send a separate prompt. Review the remaining tasks and choose **Resume queue** when ready.
+
+[How to recover an interrupted task](#recover-an-interrupted-agent-task)
+
+### Chat and attachment features
 
 - **File cards** keep long documents and code out of the message bubble. Expand a card to read the extracted text.
 - **Image zoom** stays centered. Send an image without a prompt to ask a vision model for a description.
@@ -36,10 +43,10 @@ After migration, keep `CosmoxHistory.bin` and the `ChatImages` folder together. 
 Run this in PowerShell from your download folder and compare the result with the SHA-256 below.
 
 ```powershell
-(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.29-x64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.45-x64.exe -Algorithm SHA256).Hash
 ```
 
-`3DAEC7A50EB47EBD8FA7717B6EF9CE959D796862B5FADA33FF9D5ECCB233ECB5`
+`5C68354D279D98A0542F4BC07AACE94BD4C0BBCEBA5F130BEC17BB0D54C2655B`
 
 ## Windows startup and navigation
 
@@ -167,6 +174,8 @@ For MCP, reload the client and ask it to use `ask_cosmox`. For native model sele
 
 ### Claude Desktop for Windows
 
+The Connector recognizes the Windows Store Claude-Data profile. If Claude cannot find the tool after an update, sync MCP settings and fully quit Claude before reopening it. The configured badge indicates a saved entry. Confirm a live call in **Request logs**.
+
 In **Connector**, select **Claude Desktop** and click **Scan again** if needed. Choose **Set up MCP** or **Sync MCP settings**. Fully quit Claude Desktop, then choose **Launch Claude Desktop**. Ask Claude to use **ask_cosmox** to reply OK and check **Request logs**. A live test may use provider credits. This tool leaves Claude's main model unchanged.
 
 ### Codex CLI and Claude Code
@@ -229,6 +238,20 @@ Use **API playground** to try chat or embeddings through the local gateway. Tran
 
 Other Studio tabs help you browse the model catalog, review key limits, inspect reports and manage memory. Use **Local** or **Custom API** to configure a compatible endpoint. Start your local server first, check its URL and choose a model it actually serves. Mark tool and vision support only when the model supports those inputs.
 
+## Work with Cosmox Agent
+
+1. Open **Cosmox Agent** and install the optional Harness runtime if prompted. Select a trusted folder with **Browse**. The agent can run commands and change files with your Windows permissions.
+2. Pick a model and send one task. Use **Activity** to review tool requests and results. Open **Diff** to inspect changes before committing.
+3. Send follow-ups while the agent works to queue them. Use **Sessions** to reopen a saved conversation.
+
+### Recover an interrupted agent task
+
+A model can print a tool call without executing it. For example, a printed file path alone does not establish that the file was created. Check **Activity** and the workspace before repeating a command.
+
+- Remove follow-ups that are no longer needed. **Clear all** discards pending prompts.
+- When the agent is idle, choose **Resume queue** to run the remaining prompts in order. This does not retry the failed prompt.
+- Save any pending prompts before stopping the agent, switching sessions or restarting Cosmox. The queue is held in memory.
+
 ## Work on a code project
 
 ![Code projects start screen with the Windows folder picker and path entry](repo-assets/v5019/projects.png)
@@ -286,4 +309,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.29 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.45 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
