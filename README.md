@@ -4,9 +4,14 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.45 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.45/Cosmox-Multi-LLM-Setup-5.0.0.45-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.45) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.47 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.47/Cosmox-Multi-LLM-Setup-5.0.0.47-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.47) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.45
+## What's new in 5.0.0.47
+
+- **Chat cancellation.** Start a new chat, switch conversations or delete the active chat to stop its stream. The composer resets so you can send another message. Compatible providers receive a cancellation signal. They may still bill for work already processed.
+- **[Claude Desktop Direct Gateway](#claude-desktop-for-windows) (experimental).** Choose a default route, prepare a dedicated key and test the gateway from Connector. MCP tools remain available separately.
+
+### Agent queue and recovery
 
 - **Review unexpected tool output.** Cosmox Agent folds recognized tool instructions returned as plain text. Choose **View raw output** to inspect the model response.
 - **Resume on your terms.** After a failed turn, queued follow-ups stay paused even if you send a separate prompt. Review the remaining tasks and choose **Resume queue** when ready.
@@ -43,10 +48,10 @@ After migration, keep `CosmoxHistory.bin` and the `ChatImages` folder together. 
 Run this in PowerShell from your download folder and compare the result with the SHA-256 below.
 
 ```powershell
-(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.45-x64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.47-x64.exe -Algorithm SHA256).Hash
 ```
 
-`5C68354D279D98A0542F4BC07AACE94BD4C0BBCEBA5F130BEC17BB0D54C2655B`
+`6BE759FF331ECF5647F0BBD78D07927E45FDA6B5D8C2531A98FCF5DC5D60CC33`
 
 ## Windows startup and navigation
 
@@ -174,9 +179,21 @@ For MCP, reload the client and ask it to use `ask_cosmox`. For native model sele
 
 ### Claude Desktop for Windows
 
-The Connector recognizes the Windows Store Claude-Data profile. If Claude cannot find the tool after an update, sync MCP settings and fully quit Claude before reopening it. The configured badge indicates a saved entry. Confirm a live call in **Request logs**.
+Open **Connector → Apps → Claude Desktop**. Choose the tab that matches how you want to use Cosmox.
 
-In **Connector**, select **Claude Desktop** and click **Scan again** if needed. Choose **Set up MCP** or **Sync MCP settings**. Fully quit Claude Desktop, then choose **Launch Claude Desktop**. Ask Claude to use **ask_cosmox** to reply OK and check **Request logs**. A live test may use provider credits. This tool leaves Claude's main model unchanged.
+**MCP tools** keeps Claude as the main model. Choose **Set up MCP** or **Sync MCP settings**, fully quit Claude Desktop and reopen it. Ask Claude to use `ask_cosmox` to reply OK. Check **Request logs** to confirm the call. This may use provider credits.
+
+**Direct Gateway (experimental)** lets you try normal chats through Cosmox in Claude Desktop’s third-party mode. Prompts and tool context may reach your selected providers. Use trusted providers and review their costs.
+
+1. Select a default model and click **Prepare gateway**. **Check key** verifies local authentication without contacting a model. **Test model** sends a real prompt and may use credits.
+2. On Claude Desktop’s sign-in screen, open **Help → Troubleshooting → Enable Developer Mode**, then **Developer → Configure Third-Party Inference**.
+3. Choose **Gateway**, **Static API key** and **Bearer**. Copy the gateway address from Cosmox without a trailing `/v1`. Paste the dedicated app key and clear the clipboard.
+4. Select **Test connection** in Claude. If it passes, save your work, choose **Apply Changes → Save & Restart**, and select third-party mode. Send a normal message and verify the route in **Request logs**.
+
+Discovery lists eligible Claude IDs. The default applies to requests that omit the model or send `auto`. Claude Desktop may reject local HTTP or custom routes such as `auto:fast`. Native picker compatibility has not been verified. If the port changes, update the address in Claude.
+
+To return to regular Claude, choose Anthropic sign-in. Use **Revoke direct key** in Cosmox to remove gateway access for that key. Your MCP configuration stays intact. See [Anthropic’s gateway setup guide](https://claude.com/docs/third-party/claude-desktop/gateway).
+
 
 ### Codex CLI and Claude Code
 
@@ -309,4 +326,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.45 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.47 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
