@@ -4,9 +4,17 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.49 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.49/Cosmox-Multi-LLM-Setup-5.0.0.49-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.49) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.50 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.50/Cosmox-Multi-LLM-Setup-5.0.0.50-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.50) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.49
+## What's new in 5.0.0.50
+
+- **Check missing tools.** Open Connector → Apps → System tools to see Git, Git Bash, Node.js and agy CLI detection, what each supports and where to download it.
+- **Use OpenCode CLI.** Launch a session with a Cosmox provider and switch routes with /models.
+- **See more accurate connection status.** Claude Desktop workers no longer count as a standalone Claude Code CLI installation. Missing or unreadable configuration files prompt a resync.
+- **Give large requests more time.** Auto allows up to 75 seconds across attempts for an 87k-token input. Fast keeps its 45-second budget. Repeated timeouts trigger longer cooldowns for the affected model and key.
+- **Reduce tool output size.** Large JSON tool results can be compacted automatically when compression preferences are unset. Explicit Off is respected.
+
+### Code Projects
 
 - **Code Projects tracks active work.** Follow the current step, elapsed time and completed plan items. Skipped items stay out of the total.
 - **Recover from failed commands.** Rule-based suggestions help isolate slow tests, connection errors and failed assertions. Common test commands get up to five minutes. Ordinary commands keep the one-minute limit.
@@ -60,10 +68,10 @@ After migration, keep `CosmoxHistory.bin` and the `ChatImages` folder together. 
 Run this in PowerShell from your download folder and compare the result with the SHA-256 below.
 
 ```powershell
-(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.49-x64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.50-x64.exe -Algorithm SHA256).Hash
 ```
 
-`5CA608DE2425B8B034C8016FC462BAA16E59D45DD9670C8BECB5B9ED7417B328`
+`722CAE3FC9F7E727E648FF1DAEA5B38F739B75128484BE66F6BF0C3F3598DF6F`
 
 ## Windows startup and navigation
 
@@ -155,7 +163,15 @@ Open **Gateway settings → Gateway controls → Routing**. Choose **Custom**, a
 
 ## Connect coding apps
 
-Open **Connector → Apps**. Select Antigravity, Codex CLI, Claude Code or Hermes Agent. Choose a default model, then click **Connect & launch**. Use **Launch** for later sessions. **Sync settings** updates the profile without opening a second window.
+Open **Connector → Apps**. Select Antigravity, Codex CLI, Claude Code CLI, OpenCode CLI or Hermes Agent. Claude Desktop has its own card. Choose a default model, then click **Connect & launch**. Use **Launch** for later sessions. **Sync settings** updates the profile without opening a second window.
+
+### Check your setup
+
+Expand **System tools** to see missing apps and optional dependencies. Git Bash supports Bash hooks in Claude Code, including the Desktop Code tab. Node.js runs hooks written for Node. Git handles repository commands. The agy CLI is for Antigravity CLI model sync. Install only what your workflow needs, then click **Scan again**. If PATH changed, restart Cosmox and the affected app. Start a fresh Claude Code session after installing Git Bash.
+
+### OpenCode CLI
+
+Install [OpenCode CLI](https://opencode.ai/docs/), select **Connector → Apps → OpenCode CLI**, choose a default model and click **Connect & launch**. In the launched session, use `/models` to choose a Cosmox route. The provider applies to that session. Relaunch from Connector after changing the gateway port or model list.
 
 ![Hermes Agent in Connector with application detection, configuration and launch status](repo-assets/v5019/hermes.png)
 
@@ -342,4 +358,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.49 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.50 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
