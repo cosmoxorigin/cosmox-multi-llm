@@ -4,9 +4,16 @@
 
 Connect your providers once, then choose a model in Chat or use the same gateway from a coding client. Give each app its own key and default model. Follow each request from model selection to response time in the logs.
 
-[**Download 5.0.0.50 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.50/Cosmox-Multi-LLM-Setup-5.0.0.50-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.50) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
+[**Download 5.0.0.51 for Windows x64**](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/download/v5.0.0.51/Cosmox-Multi-LLM-Setup-5.0.0.51-x64.exe) · [Release notes and signature](https://github.com/cosmoxorigin/cosmox-multi-llm/releases/tag/v5.0.0.51) · [Report an issue](https://github.com/cosmoxorigin/cosmox-multi-llm/issues)
 
-## What's new in 5.0.0.50
+## What's new in 5.0.0.51
+
+- **Keep tool data intact.** JSON compression preserves large numeric IDs, duplicate keys and spaces inside strings. Plain-text tool output keeps its indentation.
+- **Connect OpenCode Desktop.** Connector detects the bundled CLI and can sync your selected model to an existing Cosmox Desktop provider.
+- **Check local setup.** Check all now reports Claude Desktop MCP files and the OpenCode Desktop key separately. Configured means settings are in place. Use Test model to check a provider response.
+- **Reduce repeated retries.** When OpenRouter reports a daily free-model limit, Cosmox pauses free routes on that key for 15 minutes. A temporary NVIDIA screening outage pauses routes on the affected key for one minute. Provider limits can last longer.
+
+### Connector and routing features
 
 - **Check missing tools.** Open Connector → Apps → System tools to see Git, Git Bash, Node.js and agy CLI detection, what each supports and where to download it.
 - **Use OpenCode CLI.** Launch a session with a Cosmox provider and switch routes with /models.
@@ -68,10 +75,10 @@ After migration, keep `CosmoxHistory.bin` and the `ChatImages` folder together. 
 Run this in PowerShell from your download folder and compare the result with the SHA-256 below.
 
 ```powershell
-(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.50-x64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\Cosmox-Multi-LLM-Setup-5.0.0.51-x64.exe -Algorithm SHA256).Hash
 ```
 
-`722CAE3FC9F7E727E648FF1DAEA5B38F739B75128484BE66F6BF0C3F3598DF6F`
+`371A3B01828B8E59690A33C98B259D9C162011B42FB18FABC92AF455D24BCA98`
 
 ## Windows startup and navigation
 
@@ -169,7 +176,13 @@ Open **Connector → Apps**. Select Antigravity, Codex CLI, Claude Code CLI, Ope
 
 Expand **System tools** to see missing apps and optional dependencies. Git Bash supports Bash hooks in Claude Code, including the Desktop Code tab. Node.js runs hooks written for Node. Git handles repository commands. The agy CLI is for Antigravity CLI model sync. Install only what your workflow needs, then click **Scan again**. If PATH changed, restart Cosmox and the affected app. Start a fresh Claude Code session after installing Git Bash.
 
-### OpenCode CLI
+**Check all** validates configured app keys and reports Claude Desktop MCP file detection separately. It also checks an existing OpenCode Desktop provider against the local gateway. This check sends no model prompt. To confirm an end-to-end response, send a prompt from the app and check **Request logs**.
+
+### OpenCode Desktop and CLI
+
+On Windows, select **OpenCode CLI → Browse EXE** and choose **opencode-cli.exe** or **opencode-desktop.exe** in the same installation folder. Cosmox uses the bundled CLI for terminal sessions.
+
+For Desktop, set up the Cosmox provider through **MCP & CLI** first. Choose your model under **OpenCode CLI**, click **Sync Desktop model**, then restart OpenCode. This updates the Desktop default while preserving the existing key. If the check fails, verify the gateway port and key before syncing.
 
 Install [OpenCode CLI](https://opencode.ai/docs/), select **Connector → Apps → OpenCode CLI**, choose a default model and click **Connect & launch**. In the launched session, use `/models` to choose a Cosmox route. The provider applies to that session. Relaunch from Connector after changing the gateway port or model list.
 
@@ -358,4 +371,4 @@ The gateway runs locally. Cloud requests send the selected content to the chosen
 
 The desktop updater checks the detached installer signature. For a manual download, compare the installer SHA-256 with the release notes.
 
-The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.50 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
+The Windows release is distributed as an installer. The public source tree and GitHub-generated source archives do not contain the full desktop 5.0.0.51 implementation. See the [earlier source setup and provider reference](https://github.com/cosmoxorigin/cosmox-multi-llm/blob/c9e25f2f46ccaace338d0276de4fef15b22cbf1e/README.md), [contributing guide](CONTRIBUTING.md) and [license](LICENSE).
